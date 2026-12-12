@@ -124,6 +124,8 @@ final class KeyboardViewController: UIInputViewController {
         super.viewWillDisappear(animated)
         commitComposing()
         dictation.finishIfNeeded()
+        // Lets storage growth be traced to the keyboard process (WebKit capture runs elsewhere).
+        SystemLog.info("disk", "キーボードの書き込み累計 \(DiskMonitor.megabytes(Int64(DiskMonitor.processBytesWritten())))")
     }
 
     override func viewWillLayoutSubviews() {

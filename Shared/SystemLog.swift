@@ -61,8 +61,8 @@ nonisolated enum SystemLog {
         return encoder
     }()
 
-    private static var fileURL: URL? { AppGroup.url("Logs/system.jsonl") }
-    private static var rotatedURL: URL? { AppGroup.url("Logs/system.1.jsonl") }
+    private static var fileURL: URL? { AppGroup.url("Library/Logs/system.jsonl") }
+    private static var rotatedURL: URL? { AppGroup.url("Library/Logs/system.1.jsonl") }
 
     static func debug(_ category: String, _ message: String) { write(.debug, category, message) }
     static func info(_ category: String, _ message: String) { write(.info, category, message) }
@@ -112,10 +112,10 @@ nonisolated enum SystemLog {
     }
 
     /// Plain-text export for sharing.
-    static func exportText() -> String {
+    static func exportText(_ newestFirst: [Entry]? = nil) -> String {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return entries(limit: .max).reversed().map {
+        return (newestFirst ?? entries(limit: .max)).reversed().map {
             "\(formatter.string(from: $0.date)) [\($0.level.rawValue.uppercased())] \($0.source.rawValue)/\($0.category): \($0.message)"
         }.joined(separator: "\n")
     }

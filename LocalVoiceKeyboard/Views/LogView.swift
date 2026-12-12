@@ -40,7 +40,7 @@ struct LogView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                ShareLink(item: SystemLog.exportText(), preview: SharePreview("システムログ")) {
+                ShareLink(item: SystemLog.exportText(entries), preview: SharePreview("システムログ")) {
                     Label("書き出す", systemImage: "square.and.arrow.up")
                 }
                 Button("消去", systemImage: "trash", role: .destructive) { confirmClear = true }

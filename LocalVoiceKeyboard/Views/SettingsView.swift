@@ -322,10 +322,10 @@ struct StorageView: View {
                 LabeledContent("合計", value: ByteCountFormatter.string(fromByteCount: items.reduce(0) { $0 + $1.bytes }, countStyle: .file))
                     .fontWeight(.semibold)
             } footer: {
-                Text("キャッシュは Core ML がモデルを読み込むたびに作ります。使い回されないので、起動のたびに消去します。")
+                Text("Core ML のキャッシュはモデルを一度コンパイルした結果で、次の起動を 20 秒から 0.2 秒に縮めます。使用中のものは消さず、古いものだけを 600 MB を超えたときに消します。")
             }
             Section {
-                Button("キャッシュと一時ファイルを消去", systemImage: "trash", role: .destructive) {
+                Button("古いキャッシュと一時ファイルを消去", systemImage: "trash", role: .destructive) {
                     Task { await clear() }
                 }
                 .disabled(isWorking)
@@ -333,7 +333,7 @@ struct StorageView: View {
                     Text(message).font(.footnote).foregroundStyle(.secondary)
                 }
             } footer: {
-                Text("消去すると、次にモデルを読み込むときに少し時間がかかります。")
+                Text("使用中のキャッシュは残すので、読み込みは遅くなりません。")
             }
         }
         .navigationTitle("ストレージ")
@@ -349,7 +349,7 @@ struct StorageView: View {
 
     private func clear() async {
         isWorking = true
-        let freed = await Task.detached { StorageAudit.trim(cacheLimit: 0) }.value
+        let freed = await Task.detached { StorageAudit.trim(temporaryAge: 0, pruneAlways: true) }.value
         SystemLog.notice("storage", "手動で \(ByteCountFormatter.string(fromByteCount: freed, countStyle: .file)) を解放しました")
         message = "\(ByteCountFormatter.string(fromByteCount: freed, countStyle: .file)) を解放しました。"
         await reload()

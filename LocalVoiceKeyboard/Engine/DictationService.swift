@@ -76,6 +76,10 @@ final class DictationService {
             }
             SystemLog.info("storage", StorageAudit.summary(items))
             await models.prepare()
+            // Development hook: `-downloadModel` fetches the selected model without the UI.
+            if CommandLine.arguments.contains("-downloadModel"), !models.isReady(currentModel) {
+                await models.download(currentModel)
+            }
             writeStatus()
             await preload()
             checkSession()
@@ -97,13 +101,19 @@ final class DictationService {
         activity = activity == .idle ? .loadingModel : activity
         writeStatus()
         let started = Date()
+        let writtenBefore = DiskMonitor.processBytesWritten()
+        let cacheBefore = await Task.detached { StorageAudit.neuralEngineCacheBytes() }.value
         do {
             try await engine.load(variant)
             modelLoaded = true
             modelLoadSeconds = Date().timeIntervalSince(started)
             lastError = nil
-            SystemLog.info("engine", String(format: "%@ を読み込みました（%.1f 秒, %d MB）",
-                                            variant.title, modelLoadSeconds ?? 0, processMemoryMegabytes()))
+            let cacheAfter = await Task.detached { StorageAudit.neuralEngineCacheBytes() }.value
+            let written = Int64(DiskMonitor.processBytesWritten() - writtenBefore)
+            SystemLog.info("engine", String(
+                format: "%@ を読み込みました（%.1f 秒, %d MB, 書き込み %@, Core ML キャッシュ %@ → %@）",
+                variant.title, modelLoadSeconds ?? 0, processMemoryMegabytes(), DiskMonitor.megabytes(written),
+                DiskMonitor.megabytes(cacheBefore), DiskMonitor.megabytes(cacheAfter)))
         } catch {
             modelLoaded = false
             lastError = "モデルを読み込めません"
@@ -213,13 +223,40 @@ final class DictationService {
 
     private func startWatchdog() {
         watchdog = Task { [weak self] in
+            var tick = 0
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(3))
                 guard let self else { return }
                 self.keepAlive.verify()
                 self.checkSession()
                 DictationChannel.purge(olderThan: 600, keeping: DictationChannel.readSession()?.id)
+                tick += 1
+                if tick % 20 == 0 { self.sampleDisk() }
             }
+        }
+    }
+
+    // MARK: Disk usage
+
+    @ObservationIgnored private var lastDiskSample = DiskMonitor.sample()
+
+    /// Once a minute: what this process wrote, and how fast the device's free space is falling.
+    /// Routine samples are debug entries; a device losing more than 1 MB/s is a notice.
+    private func sampleDisk() {
+        let previous = lastDiskSample
+        let current = DiskMonitor.sample()
+        lastDiskSample = current
+        let seconds = max(1, current.date.timeIntervalSince(previous.date))
+        let written = Int64(current.processBytesWritten) - Int64(previous.processBytesWritten)
+        let freed = current.freeBytes - previous.freeBytes
+        let message = String(
+            format: "%.0f 秒間: アプリの書き込み %@、端末の空き %@（%@/秒）、空き %@",
+            seconds, DiskMonitor.megabytes(written), DiskMonitor.megabytes(freed),
+            DiskMonitor.megabytes(Int64(Double(freed) / seconds)), DiskMonitor.megabytes(current.freeBytes))
+        if Double(-freed) / seconds > 1_000_000 || Double(written) / seconds > 1_000_000 {
+            SystemLog.notice("disk", message)
+        } else {
+            SystemLog.debug("disk", message)
         }
     }
 

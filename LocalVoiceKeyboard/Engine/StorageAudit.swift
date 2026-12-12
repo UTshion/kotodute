@@ -2,9 +2,12 @@ import Foundation
 
 /// Measures where the app's disk space goes and trims data that can grow without bound.
 ///
-/// Core ML writes a new Neural Engine cache entry (`com.apple.e5rt.e5bundlecache`, 30–200 MB)
-/// every time the model is loaded and never reuses or removes the old ones. One development
-/// install grew past 10 GB this way, so the app drops that cache at launch, before loading.
+/// Core ML keeps the compiled Neural Engine program in `com.apple.e5rt.e5bundlecache`
+/// (about 34 MB). Measured on iPhone 16: a load that has to compile takes ~20 s and writes
+/// ~560 MB from this process (plus more from system daemons); a load that finds the cache
+/// takes 0.2 s and writes nothing. The cache is therefore never cleared wholesale. Only a
+/// reinstall makes the old entry stale, so entries other than the newest are removed once the
+/// folder passes a limit.
 nonisolated enum StorageAudit {
     struct Item: Identifiable, Sendable {
         let id: String
@@ -12,8 +15,18 @@ nonisolated enum StorageAudit {
         let bytes: Int64
     }
 
-    /// Above this size the whole cache folder is cleared; the next model load rebuilds it.
-    static let cacheLimit: Int64 = 1_500_000_000
+    /// Above this size, Neural Engine cache entries other than the newest are removed.
+    static let neuralEngineCacheLimit: Int64 = 600_000_000
+
+    static var neuralEngineCache: URL? {
+        guard let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first,
+              let bundleID = Bundle.main.bundleIdentifier else { return nil }
+        return caches.appendingPathComponent("\(bundleID)/com.apple.e5rt.e5bundlecache")
+    }
+
+    static func neuralEngineCacheBytes() -> Int64 {
+        neuralEngineCache.map(size(of:)) ?? 0
+    }
 
     static func measure() -> [Item] {
         let fileManager = FileManager.default
@@ -39,21 +52,34 @@ nonisolated enum StorageAudit {
         return items
     }
 
-    /// Removes stale temporary files and clears the cache when it exceeds `limit`.
-    /// Returns the number of bytes freed.
+    /// Removes temporary files older than `temporaryAge` and stale Neural Engine cache entries.
+    /// Returns the number of bytes freed. Never removes the cache entry in use.
     @discardableResult
-    static func trim(cacheLimit limit: Int64 = cacheLimit) -> Int64 {
+    static func trim(temporaryAge: TimeInterval = 3600, pruneAlways: Bool = false) -> Int64 {
+        removeContents(of: FileManager.default.temporaryDirectory, olderThan: temporaryAge)
+            + pruneNeuralEngineCache(force: pruneAlways)
+    }
+
+    /// Keeps the most recently written entry (`<OS build>/<hash>`) and removes the rest, but only
+    /// when the cache has grown past `neuralEngineCacheLimit`.
+    private static func pruneNeuralEngineCache(force: Bool = false) -> Int64 {
+        guard let root = neuralEngineCache, force || size(of: root) > neuralEngineCacheLimit else { return 0 }
         let fileManager = FileManager.default
-        var freed: Int64 = 0
-        freed += removeContents(of: fileManager.temporaryDirectory, olderThan: 3600)
-        if let caches = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first,
-           let bundleID = Bundle.main.bundleIdentifier {
-            let neuralEngineCache = caches.appendingPathComponent("\(bundleID)/com.apple.e5rt.e5bundlecache")
-            freed += removeContents(of: neuralEngineCache, olderThan: 0)
+        let keys: Set<URLResourceKey> = [.contentModificationDateKey]
+        let builds = (try? fileManager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
+        let entries = builds.flatMap {
+            (try? fileManager.contentsOfDirectory(at: $0, includingPropertiesForKeys: Array(keys))) ?? []
         }
-        if let caches = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first,
-           size(of: caches) > limit {
-            freed += removeContents(of: caches, olderThan: 0)
+        func modified(_ url: URL) -> Date {
+            (try? url.resourceValues(forKeys: keys))?.contentModificationDate ?? .distantPast
+        }
+        let newest = entries.max { modified($0) < modified($1) }
+        var freed: Int64 = 0
+        for entry in entries where entry != newest {
+            let bytes = size(of: entry)
+            if (try? fileManager.removeItem(at: entry)) != nil {
+                freed += bytes
+            }
         }
         return freed
     }
