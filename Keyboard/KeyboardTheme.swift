@@ -1,0 +1,66 @@
+import UIKit
+
+/// Colors and metrics modelled on the system Japanese Kana keyboard.
+/// The keyboard background itself is left clear so the system keyboard backdrop shows through.
+struct KeyboardTheme {
+    let isDark: Bool
+
+    init(_ traits: UITraitCollection, appearance: UIKeyboardAppearance? = nil) {
+        isDark = appearance == .dark || traits.userInterfaceStyle == .dark
+    }
+
+    var characterKey: UIColor {
+        isDark ? UIColor(white: 0.42, alpha: 1) : .white
+    }
+
+    var functionKey: UIColor {
+        isDark ? UIColor(white: 0.27, alpha: 1) : UIColor(red: 0.69, green: 0.71, blue: 0.75, alpha: 1)
+    }
+
+    /// Character keys darken while pressed; function keys light up.
+    var characterKeyPressed: UIColor { functionKey }
+    var functionKeyPressed: UIColor { characterKey }
+
+    var label: UIColor { isDark ? .white : .black }
+    var secondaryLabel: UIColor { isDark ? UIColor(white: 0.75, alpha: 1) : UIColor(white: 0.35, alpha: 1) }
+    var keyShadow: UIColor { isDark ? UIColor.black.withAlphaComponent(0.35) : UIColor(red: 0.53, green: 0.54, blue: 0.56, alpha: 0.6) }
+    var accent: UIColor { .systemBlue }
+    var recording: UIColor { UIColor(red: 1.0, green: 0.27, blue: 0.23, alpha: 1) }
+
+    var candidateText: UIColor { label }
+    var candidateSelected: UIColor { isDark ? UIColor(white: 1, alpha: 0.18) : UIColor(white: 0, alpha: 0.08) }
+
+    /// Layout metrics for the 5×4 grid, measured from the system Kana keyboard on iPhone 16
+    /// (iOS 27): five equal 76.7 pt columns, 54 pt rows starting 7 pt below a 45 pt bar.
+    struct Metrics {
+        let sideInset: CGFloat
+        let topInset: CGFloat
+        let bottomInset: CGFloat
+        /// Visible gap between keys; each cell's touch area includes half of it.
+        let horizontalGap: CGFloat
+        let verticalGap: CGFloat
+        let cornerRadius: CGFloat
+        let characterFont: UIFont
+        let alphabetFont: UIFont
+        let functionFont: UIFont
+        let candidateBarHeight: CGFloat
+        let keyAreaHeight: CGFloat
+
+        static func make(for traits: UITraitCollection, width: CGFloat) -> Metrics {
+            let landscape = traits.verticalSizeClass == .compact
+            return Metrics(
+                sideInset: landscape ? 4 : 4.7,
+                topInset: landscape ? 4 : 7,
+                bottomInset: landscape ? 4 : 10,
+                horizontalGap: 6,
+                verticalGap: landscape ? 6 : 8,
+                cornerRadius: landscape ? 7 : 8.5,
+                characterFont: .systemFont(ofSize: landscape ? 20 : 23, weight: .regular),
+                alphabetFont: .systemFont(ofSize: landscape ? 16 : 18, weight: .regular),
+                functionFont: .systemFont(ofSize: landscape ? 14 : 16, weight: .regular),
+                candidateBarHeight: landscape ? 36 : 45,
+                keyAreaHeight: landscape ? 168 : 233
+            )
+        }
+    }
+}

@@ -8,7 +8,6 @@
 
 /* Begin PBXBuildFile section */
 		E10000000000000000000011 /* Keyboard.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E10000000000000000000005 /* Keyboard.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		E10000000000000000000020 /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = E10000000000000000000022 /* FluidAudio */; };
 		E10000000000000000000040 /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = E10000000000000000000041 /* FluidAudio */; };
 /* End PBXBuildFile section */
 
@@ -57,11 +56,21 @@
 			);
 			target = E10000000000000000000003 /* Keyboard */;
 		};
+		E1000000000000000000005A /* Exceptions for "LocalVoiceKeyboard" folder in "LocalVoiceKeyboard" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = E10000000000000000000002 /* LocalVoiceKeyboard */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		E10000000000000000000006 /* LocalVoiceKeyboard */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				E1000000000000000000005A /* Exceptions for "LocalVoiceKeyboard" folder in "LocalVoiceKeyboard" target */,
+			);
 			path = LocalVoiceKeyboard;
 			sourceTree = "<group>";
 		};
@@ -98,7 +107,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				E10000000000000000000020 /* FluidAudio in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -180,7 +188,6 @@
 			);
 			name = Keyboard;
 			packageProductDependencies = (
-				E10000000000000000000022 /* FluidAudio */,
 			);
 			productName = Keyboard;
 			productReference = E10000000000000000000005 /* Keyboard.appex */;
@@ -321,13 +328,14 @@
 				DEVELOPMENT_TEAM = J3BLP3AJRQ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = LocalVoiceKeyboard/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "音声入力";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "音声入力キーボードが、話した内容をこの端末の中だけで文字にするためにマイクを使います。音声は端末の外へ送りません。";
-				INFOPLIST_KEY_UIBackgroundModes = audio;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIBackgroundModes = audio;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -354,13 +362,14 @@
 				DEVELOPMENT_TEAM = J3BLP3AJRQ;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = LocalVoiceKeyboard/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "音声入力";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "音声入力キーボードが、話した内容をこの端末の中だけで文字にするためにマイクを使います。音声は端末の外へ送りません。";
-				INFOPLIST_KEY_UIBackgroundModes = audio;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIBackgroundModes = audio;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -388,7 +397,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Keyboard/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "音声入力";
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -418,7 +427,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Keyboard/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "音声入力";
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -481,7 +490,7 @@
 					"DEBUG=1",
 					"$(inherited)",
 				);
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
@@ -530,7 +539,7 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GCC_NO_COMMON_BLOCKS = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
@@ -547,7 +556,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = J3BLP3AJRQ;
 				GENERATE_INFOPLIST_FILE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = shion.localvoicekeyboard.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -566,7 +575,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = J3BLP3AJRQ;
 				GENERATE_INFOPLIST_FILE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MARKETING_VERSION = 0.1;
 				PRODUCT_BUNDLE_IDENTIFIER = shion.localvoicekeyboard.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -631,11 +640,6 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		E10000000000000000000022 /* FluidAudio */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = E10000000000000000000023 /* XCRemoteSwiftPackageReference "FluidAudio" */;
-			productName = FluidAudio;
-		};
 		E10000000000000000000041 /* FluidAudio */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = E10000000000000000000023 /* XCRemoteSwiftPackageReference "FluidAudio" */;

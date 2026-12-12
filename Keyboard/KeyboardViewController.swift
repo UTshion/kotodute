@@ -1,221 +1,487 @@
 import UIKit
 
+/// Japanese kana 10-key keyboard with on-device dictation.
+///
+/// Typing mirrors the system Kana keyboard: toggle input, flicks, ゛゜小, underlined composing
+/// text confirmed with 確定, and 次候補 cycling through hiragana / katakana candidates.
+/// Dictation records here and is recognised by the containing app (see `DictationChannel`).
 final class KeyboardViewController: UIInputViewController {
-    private let statusLabel = UILabel()
-    private let phaseLabel = UILabel()
-    private var keyboardHeight: NSLayoutConstraint?
-    private let keys = FlickKeyboardView()
-    private let capture = WebAudioCapture()
-    private let keyHaptic = UIImpactFeedbackGenerator(style: .light)
-    private let recordHaptic = UIImpactFeedbackGenerator(style: .medium)
+    private let candidateBar = CandidateBarView()
+    private let keyboardView = KeyboardView()
+    private let recordingPanel = RecordingPanelView()
+    private let dictation = DictationController()
+    private var heightConstraint: NSLayoutConstraint?
+    private var keyHaptic: UIImpactFeedbackGenerator?
     private let outcomeHaptic = UINotificationFeedbackGenerator()
-    private var samples: [Float] = []
-    private var frameCount = 0
-    private var maxRms: Float = 0
-    private var statusLine = "準備中"
-    private var failureText: String?
-    private var discardRecording = false
-    private let maxCaptureSamples = 16_000 * 90
+
+    // Typing state
+    private var mode: KeyboardMode = .kana
+    private var lastKeyboardType: UIKeyboardType?
+    private var composing = ""
+    private var composingIsMarked = false
+    private var candidates: [String] = []
+    private var selectedCandidate: Int?
+    private var toggle: (keyID: String, cycle: [String], index: Int)?
+    private var lastOwnEdit = Date.distantPast
+    private var showingKaomoji = false
+
+    private static let kaomoji = [
+        "(^_^)", "(^o^)", "(*^^*)", "(^^;", "(T_T)", "(>_<)", "(・ω・)", "(´・ω・`)",
+        "(￣▽￣)", "(≧▽≦)", "＼(^o^)／", "m(_ _)m", "(^_-)-☆", "( ´ ▽ ` )", "orz", "(・∀・)",
+    ]
+
+    // Dictation state
+    private var lastDictation: (text: String, sessionID: String)?
+    private var livePartial = ""
+    private var messageTask: Task<Void, Never>?
 
     @objc var enableInputClicksWhenVisible: Bool { true }
 
+    // MARK: Lifecycle
+
     override func viewDidLoad() {
         super.viewDidLoad()
+        SystemLog.source = .keyboard
         hasDictationKey = true
-        keyHaptic.prepare()
-        recordHaptic.prepare()
-        outcomeHaptic.prepare()
+        view.backgroundColor = .clear
+        SystemLog.info("keyboard", "キーボードを読み込みました（\(processMemoryMegabytes()) MB）")
 
-        let keyboard = ClickableInputView()
-        keyboard.translatesAutoresizingMaskIntoConstraints = false
-        keyboard.backgroundColor = KeyboardChrome.canvas(traitCollection)
-        view.backgroundColor = KeyboardChrome.canvas(traitCollection)
-        view.addSubview(keyboard)
+        let root = ClickableInputView()
+        root.translatesAutoresizingMaskIntoConstraints = false
+        root.backgroundColor = .clear
+        view.addSubview(root)
 
-        statusLabel.font = .preferredFont(forTextStyle: .caption1)
-        statusLabel.numberOfLines = 1
-        statusLabel.isAccessibilityElement = true
-        statusLabel.accessibilityIdentifier = "keyboardStatus"
-        statusLabel.translatesAutoresizingMaskIntoConstraints = false
-        keyboard.addSubview(statusLabel)
-        phaseLabel.isAccessibilityElement = true
-        phaseLabel.accessibilityIdentifier = "keyboardPhase"
-        phaseLabel.font = .systemFont(ofSize: 1)
-        phaseLabel.textColor = .clear
-        phaseLabel.frame = CGRect(x: 0, y: 0, width: 4, height: 4)
-        keyboard.addSubview(phaseLabel)
+        [candidateBar, keyboardView, recordingPanel].forEach {
+            $0.translatesAutoresizingMaskIntoConstraints = false
+            root.addSubview($0)
+        }
+        recordingPanel.isHidden = true
 
-        keys.translatesAutoresizingMaskIntoConstraints = false
-        keys.onInsert = { [weak self] text in
-            self?.keyHaptic.impactOccurred()
-            UIDevice.current.playInputClick()
-            self?.textDocumentProxy.insertText(text)
-        }
-        keys.onDelete = { [weak self] in
-            self?.keyHaptic.impactOccurred()
-            UIDevice.current.playInputClick()
-            self?.textDocumentProxy.deleteBackward()
-        }
-        keys.onDakuten = { [weak self] in
-            self?.keyHaptic.impactOccurred()
-            UIDevice.current.playInputClick()
-            self?.toggleDakuten()
-        }
-        keys.onRecord = { [weak self] in self?.toggleRecording() }
-        keys.onCancel = { [weak self] in self?.cancelRecording() }
-        keys.onMove = { [weak self] offset in
-            self?.keyHaptic.impactOccurred()
-            UIDevice.current.playInputClick()
-            self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: offset)
-        }
-        keys.onNextKeyboard = { [weak self] button in
-            self?.handleInputModeList(from: button, with: UIEvent())
-        }
-        keyboard.addSubview(keys)
-
-        let height = keyboard.heightAnchor.constraint(equalToConstant: 346)
+        let height = root.heightAnchor.constraint(equalToConstant: totalHeight())
         height.priority = UILayoutPriority(999)
-        keyboardHeight = height
+        heightConstraint = height
+        let barHeight = candidateBar.heightAnchor.constraint(equalToConstant: metrics.candidateBarHeight)
+        barHeightConstraint = barHeight
         NSLayoutConstraint.activate([
-            keyboard.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            keyboard.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            keyboard.topAnchor.constraint(equalTo: view.topAnchor),
-            keyboard.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            root.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            root.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            root.topAnchor.constraint(equalTo: view.topAnchor),
+            root.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             height,
-            statusLabel.leadingAnchor.constraint(equalTo: keyboard.leadingAnchor, constant: 12),
-            statusLabel.trailingAnchor.constraint(equalTo: keyboard.trailingAnchor, constant: -12),
-            statusLabel.topAnchor.constraint(equalTo: keyboard.topAnchor, constant: 4),
-            keys.leadingAnchor.constraint(equalTo: keyboard.leadingAnchor),
-            keys.trailingAnchor.constraint(equalTo: keyboard.trailingAnchor),
-            keys.topAnchor.constraint(equalTo: statusLabel.bottomAnchor, constant: 4),
-            keys.bottomAnchor.constraint(equalTo: keyboard.bottomAnchor, constant: -4),
+            candidateBar.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            candidateBar.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            candidateBar.topAnchor.constraint(equalTo: root.topAnchor),
+            barHeight,
+            keyboardView.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            keyboardView.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            keyboardView.topAnchor.constraint(equalTo: candidateBar.bottomAnchor),
+            keyboardView.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+            recordingPanel.leadingAnchor.constraint(equalTo: keyboardView.leadingAnchor),
+            recordingPanel.trailingAnchor.constraint(equalTo: keyboardView.trailingAnchor),
+            recordingPanel.topAnchor.constraint(equalTo: keyboardView.topAnchor),
+            recordingPanel.bottomAnchor.constraint(equalTo: keyboardView.bottomAnchor),
         ])
+        root.bringSubviewToFront(keyboardView)
+        root.bringSubviewToFront(recordingPanel)
 
-        capture.onReady = { [weak self] in
-            guard let self else { return }
-            let vocab = self.modelDirectory()?.appendingPathComponent("vocab.json")
-            let ready = vocab.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
-            self.statusLine = ready ? "準備完了" : "モデルがありません"
-            self.refreshStatus()
+        keyboardView.onEvent = { [weak self] event in self?.handle(event) }
+        keyboardView.onKeyDown = { [weak self] in self?.keyDownFeedback() }
+        keyboardView.onGlobe = { [weak self] view, event in
+            self?.handleInputModeList(from: view, with: event ?? UIEvent())
         }
-        capture.onStarted = { [weak self] in
-            self?.recordHaptic.impactOccurred()
-            UIDevice.current.playInputClick()
-            self?.statusLine = "録音中"
-            self?.failureText = nil
-            self?.refreshStatus()
+        candidateBar.onCandidate = { [weak self] index in self?.chooseCandidate(index) }
+        candidateBar.onAction = { [weak self] action in self?.perform(action) }
+        candidateBar.onMicrophone = { [weak self] in self?.toggleDictation() }
+        recordingPanel.onStop = { [weak self] in self?.dictation.stop() }
+        recordingPanel.onCancel = { [weak self] in self?.dictation.cancel() }
+        recordingPanel.onLanguage = { [weak self] in self?.cycleLanguage() }
+        configureDictation()
+        dictation.attach(to: root)
+        applyTheme()
+        applyTextTraits(force: true)
+        registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitVerticalSizeClass.self]) { (controller: KeyboardViewController, _: UITraitCollection) in
+            controller.applyTheme()
+            controller.view.setNeedsLayout()
         }
-        capture.onAudio = { [weak self] data, rms in
-            guard let self else { return }
-            self.samples.append(contentsOf: pcmFloats(data))
-            if self.samples.count > self.maxCaptureSamples {
-                self.samples.removeSubrange(self.maxCaptureSamples..<self.samples.count)
-                if self.failureText == nil {
-                    self.failureText = "90秒を超えた分は捨てました"
-                    self.refreshStatus()
-                }
-            }
-            self.frameCount += data.count / 2
-            if rms > self.maxRms {
-                self.maxRms = rms
-            }
-        }
-        capture.onEnded = { [weak self] reason in
-            guard let self else { return }
-            let audio = self.samples
-            if self.discardRecording {
-                self.discardRecording = false
-                self.deletePendingAudio()
-                self.outcomeHaptic.notificationOccurred(.warning)
-                self.statusLine = "取り消しました"
-                self.refreshStatus()
-            } else if reason == "stopped", audio.count > 1600 {
-                self.statusLine = "認識中"
-                self.failureText = nil
-                self.refreshStatus()
-                KeyboardTrace.reset()
-                self.note("停止 \(audio.count)")
-                self.writePendingAudio(audio)
-                Task { await self.transcribeOwned(audio) }
-            } else {
-                self.outcomeHaptic.notificationOccurred(.error)
-                self.statusLine = "停止"
-                self.failureText = captureFailureText(reason)
-                self.refreshStatus()
-            }
-        }
-        capture.attach(to: keyboard)
-        applyInputTraits()
-        updateKeyboardHeight()
-        refreshStatus()
-        Task { await resumePendingIfAbandoned() }
     }
+
+    private var barHeightConstraint: NSLayoutConstraint?
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        if !hasFullAccess {
-            statusLine = "フルアクセスがオフです"
-            failureText = "設定でこのキーボードのフルアクセスをオンにしてください。"
-            refreshStatus()
+        DictationChannel.writeKeyboardStatus(.init(updatedAt: Date(), hasFullAccess: hasFullAccess))
+        if DictationSettings.keyHaptics, hasFullAccess {
+            keyHaptic = UIImpactFeedbackGenerator(style: .light)
+            keyHaptic?.prepare()
+        } else {
+            keyHaptic = nil
         }
+        applyTextTraits(force: true)
+        showIdleBar()
     }
 
-    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
-        super.traitCollectionDidChange(previousTraitCollection)
-        let canvas = KeyboardChrome.canvas(traitCollection)
-        view.backgroundColor = canvas
-        view.subviews.first?.backgroundColor = canvas
-        updateKeyboardHeight()
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        commitComposing()
+        dictation.finishIfNeeded()
+    }
+
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        heightConstraint?.constant = totalHeight()
+        barHeightConstraint?.constant = metrics.candidateBarHeight
+    }
+
+
+    private var metrics: KeyboardTheme.Metrics {
+        KeyboardTheme.Metrics.make(for: traitCollection, width: view.bounds.width)
+    }
+
+    private func totalHeight() -> CGFloat {
+        metrics.candidateBarHeight + metrics.keyAreaHeight
+    }
+
+    private func applyTheme() {
+        let theme = KeyboardTheme(traitCollection, appearance: textDocumentProxy.keyboardAppearance)
+        keyboardView.keyboardAppearance = textDocumentProxy.keyboardAppearance ?? .default
+        candidateBar.apply(theme: theme)
+        recordingPanel.apply(theme: theme)
+    }
+
+    // MARK: Host text changes
+
+    override func textWillChange(_ textInput: UITextInput?) {
+        super.textWillChange(textInput)
     }
 
     override func textDidChange(_ textInput: UITextInput?) {
-        statusLabel.textColor = textDocumentProxy.keyboardAppearance == .dark ? .white : .label
-        applyInputTraits()
+        super.textDidChange(textInput)
+        applyTextTraits(force: false)
+        applyTheme()
+        hostChangedTextIfNotOurs()
     }
 
-    private func captureFailureText(_ reason: String) -> String {
-        if !hasFullAccess {
-            return "フルアクセスがオフです。設定でオンにしてください。"
-        }
-        if reason.contains("Overconstrained") || reason.contains("NotAllowed") || reason.contains("Permission") {
-            return "マイクを開始できません。フルアクセスとマイクの許可を確認してください。"
-        }
-        if reason.contains("web content process terminated") {
-            return "マイクの処理が止まりました。もう一度録音できます。"
-        }
-        if reason == "stopped" {
-            return "音が短すぎます。もう一度話してください。"
-        }
-        return reason
+    override func selectionDidChange(_ textInput: UITextInput?) {
+        super.selectionDidChange(textInput)
+        hostChangedTextIfNotOurs()
     }
 
-    private func applyInputTraits() {
-        keys.returnTitle = returnKeyTitle(textDocumentProxy.returnKeyType ?? .default)
-        keys.apply(surface: inputSurface(for: textDocumentProxy.keyboardType ?? .default), showsGlobe: needsInputModeSwitchKey)
+    /// The host commits marked text itself when the user taps elsewhere; forget our composing
+    /// state then, but not for callbacks caused by our own edits.
+    private func hostChangedTextIfNotOurs() {
+        guard Date().timeIntervalSince(lastOwnEdit) > 0.4 else { return }
+        if !composing.isEmpty {
+            composing = ""
+            candidates = []
+            selectedCandidate = nil
+            refreshComposingUI()
+        }
+        toggle = nil
     }
 
-    private func inputSurface(for type: UIKeyboardType) -> FlickKeyboardView.InputSurface {
-        switch type {
-        case .emailAddress: .email
-        case .URL: .url
-        case .webSearch: .webSearch
-        case .phonePad: .phone
-        case .decimalPad: .decimal
-        case .numberPad, .asciiCapableNumberPad: .numbers
-        default: .general
+    private func applyTextTraits(force: Bool) {
+        let type = textDocumentProxy.keyboardType ?? .default
+        // Like the system keyboard, URL and e-mail fields open on letters and numeric fields on
+        // numbers; returning to an ordinary field goes back to kana.
+        func preferredMode(_ type: UIKeyboardType?) -> KeyboardMode? {
+            switch type {
+            case .URL, .emailAddress: .alphabet
+            case .numberPad, .phonePad, .decimalPad, .asciiCapableNumberPad, .numbersAndPunctuation: .number
+            default: nil
+            }
+        }
+        if force || type != lastKeyboardType {
+            let previous = preferredMode(lastKeyboardType)
+            lastKeyboardType = type
+            if let preferred = preferredMode(type) {
+                mode = preferred
+            } else if previous != nil {
+                mode = .kana
+            }
+        }
+        keyboardView.configure(mode: mode, showsGlobe: needsInputModeSwitchKey)
+        candidateBar.showsMicrophone = needsInputModeSwitchKey
+        refreshComposingUI()
+    }
+
+    // MARK: Key events
+
+    private func keyDownFeedback() {
+        UIDevice.current.playInputClick()
+        keyHaptic?.impactOccurred()
+        keyHaptic?.prepare()
+    }
+
+    private func handle(_ event: KeyEvent) {
+        if case .tap = event {} else if case .undo = event {} else { toggle = nil }
+        let wasShowingKaomoji = showingKaomoji
+        showingKaomoji = false
+        switch event {
+        case .tap(let keyID, let cycle):
+            tapCharacter(keyID: keyID, cycle: cycle)
+        case .flick(let text):
+            type(text)
+        case .modifier:
+            if mode == .alphabet || !composing.isEmpty {
+                applyModifier()
+            } else if !wasShowingKaomoji {
+                // ^_^ opens the face list in the candidate bar, as on the system keyboard.
+                showingKaomoji = true
+                setBar(.candidates(Self.kaomoji, selected: nil))
+            } else {
+                showIdleBar()
+            }
+        case .advance:
+            if toggle != nil {
+                toggle = nil
+            } else if !composing.isEmpty {
+                commitComposing()
+            } else {
+                edit { textDocumentProxy.adjustTextPosition(byCharacterOffset: 1) }
+            }
+        case .undo:
+            undoKey()
+        case .mode:
+            commitComposing()
+            mode = mode.next
+            keyboardView.configure(mode: mode, showsGlobe: needsInputModeSwitchKey)
+        case .microphone:
+            toggleDictation()
+        case .delete:
+            deleteBackward()
+        case .space:
+            if !composing.isEmpty {
+                nextCandidate()
+            } else {
+                type(" ", composable: false)
+            }
+        case .returnKey:
+            if !composing.isEmpty {
+                commitComposing()
+            } else {
+                edit { textDocumentProxy.insertText("\n") }
+            }
+        case .trackpadBegan:
+            commitComposing()
+        case .trackpadMoved(let offset):
+            edit { textDocumentProxy.adjustTextPosition(byCharacterOffset: offset) }
+        case .trackpadEnded:
+            break
+        }
+        if case .undo = event {} else if !showingKaomoji {
+            if wasShowingKaomoji, case .candidates = currentBarContent { showIdleBar() }
+            clearTransientMessage()
         }
     }
 
-    private func updateKeyboardHeight() {
-        keyboardHeight?.constant = traitCollection.verticalSizeClass == .compact ? 260 : 346
+    private func tapCharacter(keyID: String, cycle: [String]) {
+        if !DictationSettings.flickOnly, let current = toggle, current.keyID == keyID, cycle.count > 1 {
+            let next = (current.index + 1) % cycle.count
+            replaceLastCharacter(with: cycle[next])
+            toggle = (keyID, cycle, next)
+        } else {
+            type(cycle[0])
+            toggle = (keyID, cycle, 0)
+        }
     }
 
-    private func returnKeyTitle(_ type: UIReturnKeyType) -> String {
-        switch type {
+    private func undoKey() {
+        if let current = toggle {
+            // ↺ steps the toggle backwards, as on the system keyboard.
+            let previous = (current.index - 1 + current.cycle.count) % current.cycle.count
+            replaceLastCharacter(with: current.cycle[previous])
+            toggle = (current.keyID, current.cycle, previous)
+        } else if lastDictation != nil {
+            undoDictation()
+        } else if !composing.isEmpty {
+            deleteBackward()
+        }
+    }
+
+    // MARK: Composing
+
+    private var composesInCurrentMode: Bool { mode == .kana }
+
+    private func type(_ text: String, composable: Bool = true) {
+        guard !text.isEmpty else { return }
+        if composable, composesInCurrentMode {
+            composing += text
+            composingIsMarked = DictationSettings.markedText
+            selectedCandidate = nil
+            if composingIsMarked {
+                setMarked(composing)
+            } else {
+                edit { textDocumentProxy.insertText(text) }
+            }
+            updateCandidates()
+        } else {
+            commitComposing()
+            edit { textDocumentProxy.insertText(text) }
+        }
+    }
+
+    private func replaceLastCharacter(with text: String) {
+        if !composing.isEmpty {
+            composing.removeLast()
+            composing += text
+            selectedCandidate = nil
+            if composingIsMarked {
+                setMarked(composing)
+            } else {
+                edit {
+                    textDocumentProxy.deleteBackward()
+                    textDocumentProxy.insertText(text)
+                }
+            }
+            updateCandidates()
+        } else {
+            edit {
+                textDocumentProxy.deleteBackward()
+                textDocumentProxy.insertText(text)
+            }
+        }
+    }
+
+    private func applyModifier() {
+        let last: String?
+        if !composing.isEmpty {
+            last = composing.last.map(String.init)
+        } else {
+            last = textDocumentProxy.documentContextBeforeInput?.last.map(String.init)
+        }
+        guard let last, let modified = KanaTables.modified(last) else { return }
+        replaceLastCharacter(with: modified)
+    }
+
+    private func deleteBackward() {
+        clearUndo()
+        guard !composing.isEmpty else {
+            edit { textDocumentProxy.deleteBackward() }
+            return
+        }
+        let shown = displayedComposing
+        composing.removeLast()
+        selectedCandidate = nil
+        if composingIsMarked {
+            if composing.isEmpty {
+                setMarked("")
+                edit { textDocumentProxy.unmarkText() }
+            } else {
+                setMarked(composing)
+            }
+        } else {
+            edit {
+                for _ in shown { textDocumentProxy.deleteBackward() }
+                textDocumentProxy.insertText(composing)
+            }
+        }
+        updateCandidates()
+    }
+
+    private var displayedComposing: String {
+        if let selectedCandidate, candidates.indices.contains(selectedCandidate) {
+            return candidates[selectedCandidate]
+        }
+        return composing
+    }
+
+    private func updateCandidates() {
+        guard !composing.isEmpty else {
+            candidates = []
+            refreshComposingUI()
+            return
+        }
+        var list: [String] = []
+        for candidate in [composing, KanaTables.hiragana(composing), KanaTables.katakana(composing),
+                          KanaTables.halfwidth(KanaTables.katakana(composing))] where !list.contains(candidate) {
+            list.append(candidate)
+        }
+        candidates = list
+        refreshComposingUI()
+    }
+
+    private func nextCandidate() {
+        guard !candidates.isEmpty else { return }
+        let before = displayedComposing
+        selectedCandidate = ((selectedCandidate ?? 0) + 1) % candidates.count
+        show(candidate: displayedComposing, replacing: before)
+        refreshComposingUI()
+    }
+
+    private func chooseCandidate(_ index: Int) {
+        if showingKaomoji {
+            showingKaomoji = false
+            if Self.kaomoji.indices.contains(index) {
+                type(Self.kaomoji[index], composable: false)
+            }
+            showIdleBar()
+            return
+        }
+        guard candidates.indices.contains(index) else { return }
+        let before = displayedComposing
+        selectedCandidate = index
+        show(candidate: displayedComposing, replacing: before)
+        commitComposing()
+    }
+
+    private func show(candidate: String, replacing before: String) {
+        if composingIsMarked {
+            setMarked(candidate)
+        } else {
+            edit {
+                for _ in before { textDocumentProxy.deleteBackward() }
+                textDocumentProxy.insertText(candidate)
+            }
+        }
+    }
+
+    private func commitComposing() {
+        guard !composing.isEmpty else { return }
+        if composingIsMarked {
+            setMarked(displayedComposing)
+            edit { textDocumentProxy.unmarkText() }
+        }
+        composing = ""
+        candidates = []
+        selectedCandidate = nil
+        toggle = nil
+        refreshComposingUI()
+    }
+
+    private func setMarked(_ text: String) {
+        edit {
+            textDocumentProxy.setMarkedText(text, selectedRange: NSRange(location: (text as NSString).length, length: 0))
+        }
+    }
+
+    /// Wraps our own proxy edits so the resulting host callbacks aren't mistaken for user edits.
+    private func edit(_ body: () -> Void) {
+        lastOwnEdit = Date()
+        body()
+        lastOwnEdit = Date()
+    }
+
+    private func refreshComposingUI() {
+        keyboardView.isComposing = !composing.isEmpty
+        if composing.isEmpty {
+            keyboardView.spaceTitle = "空白"
+            keyboardView.returnTitle = returnKeyTitle()
+            keyboardView.returnIsAccent = returnKeyIsAccent()
+            if case .candidates = currentBarContent, !showingKaomoji { showIdleBar() }
+        } else {
+            keyboardView.spaceTitle = "次候補"
+            keyboardView.returnTitle = "確定"
+            keyboardView.returnIsAccent = false
+            setBar(.candidates(candidates, selected: selectedCandidate))
+        }
+    }
+
+    private func returnKeyTitle() -> String {
+        switch textDocumentProxy.returnKeyType ?? .default {
         case .go: "開く"
         case .google, .search, .yahoo: "検索"
         case .join: "参加"
-        case .next: "進む"
+        case .next: "次へ"
         case .route: "経路"
         case .send: "送信"
         case .done: "完了"
@@ -225,301 +491,241 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    private func toggleDakuten() {
-        guard let before = textDocumentProxy.documentContextBeforeInput, let last = before.last else { return }
-        guard let next = dakuten[String(last)] else { return }
-        textDocumentProxy.deleteBackward()
-        textDocumentProxy.insertText(next)
+    private func returnKeyIsAccent() -> Bool {
+        let type = textDocumentProxy.returnKeyType ?? .default
+        return type != .default && type != .next && type != .continue
     }
 
-    @objc private func cancelRecording() {
-        guard capture.isCapturing else {
-            capture.cancelQueuedStart()
+    // MARK: Candidate bar
+
+    private var currentBarContent: CandidateBarView.Content = .empty
+
+    private func setBar(_ content: CandidateBarView.Content) {
+        currentBarContent = content
+        candidateBar.render(content)
+    }
+
+    private func showIdleBar() {
+        guard composing.isEmpty, !dictation.isBusy else { return }
+        if !hasFullAccess {
+            setBar(.message("音声入力にはフルアクセスが必要です", tone: .warning, action: .openApp, actionTitle: "設定方法"))
             return
         }
-        discardRecording = true
-        deletePendingAudio()
-        capture.stop()
-    }
-
-    @objc private func toggleRecording() {
-        if capture.isCapturing {
-            capture.stop()
-        } else {
-            frameCount = 0
-            maxRms = 0
-            samples.removeAll(keepingCapacity: true)
-            failureText = nil
-            capture.start()
+        if let pending = DictationChannel.unclaimedResults(maxAge: 300).first {
+            setBar(.message("前回の音声入力：\(pending.text)", tone: .normal, action: .insertPending, actionTitle: "挿入"))
+            return
         }
-        refreshStatus()
-    }
-
-    private func note(_ message: String) {
-        let text = "\(message) \(appMemoryMegabytes())MB"
-        phaseLabel.text = text
-        phaseLabel.accessibilityLabel = text
-        KeyboardTrace.append(text)
-    }
-
-    private func refreshStatus() {
-        var lines = [statusLine]
-        if let failureText {
-            lines.append(failureText)
+        if let lastDictation, currentBarContent == .undo(preview: lastDictation.text) {
+            return
         }
-        statusLabel.text = lines.joined(separator: "\n")
-        keys.recordTitle = capture.isCapturing ? "停止" : "録音"
+        setBar(.empty)
     }
 
-    private func transcribeOwned(_ audio: [Float]) async {
-        let heartbeat = Task {
-            while !Task.isCancelled {
-                self.touchPendingBusy()
-                try? await Task.sleep(for: .seconds(2))
-            }
+    private func showMessage(_ text: String, tone: CandidateBarView.Tone, action: CandidateBarView.Action? = nil,
+                             actionTitle: String? = nil, duration: TimeInterval = 5) {
+        messageTask?.cancel()
+        setBar(.message(text, tone: tone, action: action, actionTitle: actionTitle))
+        messageTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(duration))
+            guard let self, !Task.isCancelled else { return }
+            if case .message = self.currentBarContent { self.showIdleBar() }
         }
-        let finished = await transcribe(audio)
-        heartbeat.cancel()
-        if finished {
-            deletePendingAudio()
-        }
-        clearPendingBusy()
     }
 
-    private func resumePendingIfAbandoned() async {
-        let requestPending = groupFile("transcript.request").map {
-            FileManager.default.fileExists(atPath: $0.path)
-        } ?? false
-        if !requestPending {
-            if let text = takeTranscriptionResult(), !text.isEmpty {
-                textDocumentProxy.insertText(text)
-                note("挿入済み")
-                refreshStatus()
+    private func clearTransientMessage() {
+        if case .message(_, let tone, let action, _) = currentBarContent, action != .openApp || tone == .normal {
+            messageTask?.cancel()
+            if composing.isEmpty { setBar(.empty) }
+        }
+        if case .undo = currentBarContent, composing.isEmpty {
+            setBar(.empty)
+        }
+    }
+
+    private func perform(_ action: CandidateBarView.Action) {
+        switch action {
+        case .undoDictation:
+            undoDictation()
+        case .insertPending:
+            guard let pending = DictationChannel.unclaimedResults(maxAge: 300).first else {
+                showIdleBar()
                 return
             }
-            if pendingAudioExists(), !pendingBusyIsFresh() {
-                _ = beginTranscriptionRequest()
+            DictationChannel.deleteResult(pending.id)
+            insertDictation(pending.text, sessionID: pending.id)
+        case .openApp:
+            openContainingApp()
+        case .dismissMessage:
+            showIdleBar()
+        }
+    }
+
+    // MARK: Dictation
+
+    private func configureDictation() {
+        dictation.hasFullAccess = { [weak self] in self?.hasFullAccess ?? false }
+        dictation.onStateChange = { [weak self] state in self?.dictationStateChanged(state) }
+        dictation.onLevel = { [weak self] level in self?.recordingPanel.push(level: level) }
+        dictation.onPartial = { [weak self] text in
+            guard let self else { return }
+            self.livePartial = text
+            if case .waiting = self.dictation.state {
+                self.setBar(.live(text, isFinal: true))
             } else {
+                self.setBar(.live(text, isFinal: false))
+            }
+        }
+        dictation.onResult = { [weak self] text, id in self?.insertDictation(text, sessionID: id) }
+        dictation.onFailure = { [weak self] failure in self?.dictationFailed(failure) }
+        dictation.onNotice = { [weak self] text in self?.recordingPanel.setHint(text) }
+    }
+
+    private func toggleDictation() {
+        switch dictation.state {
+        case .idle:
+            commitComposing()
+            clearUndo()
+            dictation.start()
+        case .connecting, .recording:
+            dictation.stop()
+        case .waiting:
+            break
+        }
+    }
+
+    private func dictationStateChanged(_ state: DictationController.State) {
+        switch state {
+        case .idle:
+            recordingPanel.stopClock()
+            setRecordingPanelVisible(false)
+            livePartial = ""
+            if case .live = currentBarContent { showIdleBar() }
+        case .connecting:
+            livePartial = ""
+            recordingPanel.setLanguage(DictationSettings.language)
+            recordingPanel.setHint(DictationSettings.autoStop ? "話し終えると自動で止まります" : "話し終えたら停止を押します")
+            recordingPanel.setPhase(.connecting)
+            setRecordingPanelVisible(true)
+            setBar(.live("", isFinal: false))
+        case .recording:
+            UIDevice.current.playInputClick()
+            outcomeHaptic.prepare()
+            recordingPanel.setPhase(.recording)
+        case .waiting:
+            recordingPanel.setPhase(.finishing)
+            setBar(.live(livePartial, isFinal: true))
+        }
+    }
+
+    private func setRecordingPanelVisible(_ visible: Bool) {
+        guard recordingPanel.isHidden == visible else { return }
+        if visible {
+            recordingPanel.alpha = 0
+            recordingPanel.isHidden = false
+        }
+        UIView.animate(withDuration: 0.18, animations: {
+            self.recordingPanel.alpha = visible ? 1 : 0
+            self.keyboardView.alpha = visible ? 0 : 1
+        }, completion: { _ in
+            if !visible { self.recordingPanel.isHidden = true }
+        })
+    }
+
+    private func insertDictation(_ text: String, sessionID: String) {
+        guard !text.isEmpty else {
+            showMessage("文字にできる音声がありませんでした", tone: .normal)
+            return
+        }
+        commitComposing()
+        edit { textDocumentProxy.insertText(text) }
+        lastDictation = (text, sessionID)
+        outcomeHaptic.notificationOccurred(.success)
+        messageTask?.cancel()
+        setBar(.undo(preview: text))
+        SystemLog.info("dictation", "\(text.count) 文字を挿入しました")
+    }
+
+    /// Removes the last dictated text if it is still right before the cursor (F2).
+    private func undoDictation() {
+        guard let last = lastDictation else { return }
+        let before = textDocumentProxy.documentContextBeforeInput ?? ""
+        let probe = String(last.text.suffix(min(last.text.count, 24)))
+        guard before.hasSuffix(probe) else {
+            showMessage("カーソルが移動したため取り消せません", tone: .warning)
+            lastDictation = nil
+            return
+        }
+        edit {
+            for _ in last.text { textDocumentProxy.deleteBackward() }
+        }
+        lastDictation = nil
+        showMessage("音声入力を取り消しました", tone: .normal, duration: 2.5)
+        SystemLog.info("dictation", "音声入力を取り消しました")
+    }
+
+    private func clearUndo() {
+        lastDictation = nil
+        if case .undo = currentBarContent { setBar(.empty) }
+    }
+
+    private func dictationFailed(_ failure: DictationController.Failure) {
+        outcomeHaptic.notificationOccurred(.error)
+        switch failure {
+        case .fullAccessOff:
+            showMessage("設定でフルアクセスをオンにしてください", tone: .warning, action: .openApp, actionTitle: "設定方法", duration: 8)
+        case .appNotRunning:
+            showMessage("音声入力アプリが起動していません", tone: .warning, action: .openApp, actionTitle: "アプリを開く", duration: 12)
+        case .modelMissing:
+            showMessage("音声モデルがまだありません", tone: .warning, action: .openApp, actionTitle: "アプリを開く", duration: 12)
+        case .microphone(let reason):
+            let text = reason.contains("Overconstrained") || reason.contains("NotAllowed") || reason.contains("Permission")
+                ? "マイクを開始できません。マイクの許可を確認してください"
+                : "マイクが止まりました。もう一度お試しください"
+            showMessage(text, tone: .error)
+        case .tooShort:
+            showMessage("音が短すぎます。もう一度話してください", tone: .normal)
+        case .noSpeech:
+            showMessage("音声が聞き取れませんでした", tone: .normal)
+        case .recognition(let message):
+            showMessage(message, tone: .error)
+        case .timeout:
+            showMessage("認識が終わりませんでした", tone: .error, action: .openApp, actionTitle: "アプリを開く", duration: 12)
+        }
+    }
+
+    private func cycleLanguage() {
+        let all = DictationLanguage.allCases
+        let current = DictationSettings.language
+        let next = all[(all.firstIndex(of: current).map { $0 + 1 } ?? 0) % all.count]
+        DictationSettings.language = next
+        recordingPanel.setLanguage(next)
+        SystemLog.info("dictation", "言語を \(next.title) に切り替えました（次回の録音から）")
+    }
+
+    // MARK: Opening the app
+
+    /// Keyboard extensions cannot call `UIApplication.open`; walk the responder chain to the
+    /// hosting application object and invoke `openURL:options:completionHandler:` on it.
+    private func openContainingApp() {
+        let url = AppGroup.openAppURL as NSURL
+        let selector = NSSelectorFromString("openURL:options:completionHandler:")
+        var responder: UIResponder? = self
+        while let current = responder {
+            if current.responds(to: selector), let method = current.method(for: selector) {
+                typealias OpenURL = @convention(c) (AnyObject, Selector, NSURL, NSDictionary, AnyObject?) -> Void
+                let open = unsafeBitCast(method, to: OpenURL.self)
+                open(current, selector, url, NSDictionary(), nil)
+                SystemLog.info("dictation", "キーボードからアプリを開きました")
                 return
             }
+            responder = current.next
         }
-        for _ in 0..<40 {
-            if let text = takeTranscriptionResult() {
-                if !text.isEmpty {
-                    textDocumentProxy.insertText(text)
-                }
-                note(text.isEmpty ? "空" : "挿入済み")
-                refreshStatus()
-                return
-            }
-            try? await Task.sleep(for: .milliseconds(500))
-        }
-    }
-
-    private func transcribe(_ audio: [Float]) async -> Bool {
-        guard let directory = modelDirectory() else {
-            statusLine = "共有フォルダがありません"
-            refreshStatus()
-            return false
-        }
-        let vocab = directory.appendingPathComponent("vocab.json")
-        guard FileManager.default.fileExists(atPath: vocab.path) else {
-            statusLine = "モデルがありません"
-            refreshStatus()
-            return false
-        }
-        capture.releaseForInference()
-        note("解放")
-        try? await Task.sleep(for: .seconds(1))
-        guard beginTranscriptionRequest() else {
-            note("依頼できない")
-            statusLine = "共有フォルダがありません"
-            refreshStatus()
-            return false
-        }
-        note("依頼")
-        let requested = Date()
-        while Date().timeIntervalSince(requested) < 90 {
-            if let reason = takeTranscriptionError() {
-                outcomeHaptic.notificationOccurred(.error)
-                statusLine = "認識に失敗"
-                failureText = reason
-                note("失敗 \(String(reason.prefix(80)))")
-                refreshStatus()
-                return false
-            }
-            if let text = takeTranscriptionResult() {
-                let seconds = Date().timeIntervalSince(requested)
-                note(text.isEmpty ? "空" : "文字\(text.count)")
-                let line = (text.isEmpty ? "空" : text) + String(format: "  %.1f秒 %dMB", seconds, memoryMegabytes())
-                statusLine = line
-                failureText = audio.count >= maxCaptureSamples ? "90秒を超えた分は捨てました" : nil
-                if !text.isEmpty {
-                    textDocumentProxy.insertText(text)
-                    try? await Task.sleep(for: .milliseconds(200))
-                    let tail = String(text.suffix(12))
-                    let before = textDocumentProxy.documentContextBeforeInput ?? ""
-                    let confirmed = before.contains(tail)
-                    statusLine = line + (confirmed ? "\n挿入済み" : "\n挿入を確認できない")
-                    note(confirmed ? "挿入済み" : "未確認")
-                    outcomeHaptic.notificationOccurred(confirmed ? .success : .error)
-                }
-                refreshStatus()
-                return true
-            }
-            try? await Task.sleep(for: .milliseconds(400))
-        }
-        note("応答なし")
-        statusLine = "アプリが応答しません"
-        failureText = "音声入力を開いたままにしてください。"
-        refreshStatus()
-        return false
-    }
-
-    private func pendingAudioExists() -> Bool {
-        guard let url = pendingAudioURL() else { return false }
-        return FileManager.default.fileExists(atPath: url.path)
-    }
-
-    private func pendingBusyIsFresh() -> Bool {
-        guard let url = pendingBusyURL(),
-              let modified = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date else {
-            return false
-        }
-        return Date().timeIntervalSince(modified) < 6
-    }
-
-    private func groupFile(_ name: String) -> URL? {
-        FileManager.default
-            .containerURL(forSecurityApplicationGroupIdentifier: RecordingDiagnostic.groupID)?
-            .appendingPathComponent(name)
-    }
-
-    private func beginTranscriptionRequest() -> Bool {
-        guard let request = groupFile("transcript.request") else { return false }
-        if let result = groupFile("transcript.result") {
-            try? FileManager.default.removeItem(at: result)
-        }
-        if let error = groupFile("transcript.error") {
-            try? FileManager.default.removeItem(at: error)
-        }
-        do {
-            try Data([1]).write(to: request, options: .atomic)
-            return true
-        } catch {
-            return false
-        }
-    }
-
-    private func takeTranscriptionResult() -> String? {
-        guard let url = groupFile("transcript.result"),
-              FileManager.default.fileExists(atPath: url.path),
-              let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
-        try? FileManager.default.removeItem(at: url)
-        return text.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private func takeTranscriptionError() -> String? {
-        guard let url = groupFile("transcript.error"),
-              FileManager.default.fileExists(atPath: url.path),
-              let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
-        try? FileManager.default.removeItem(at: url)
-        return text
-    }
-
-    private func pendingAudioURL() -> URL? {
-        FileManager.default
-            .containerURL(forSecurityApplicationGroupIdentifier: RecordingDiagnostic.groupID)?
-            .appendingPathComponent("pending-recording.bin")
-    }
-
-    private func pendingBusyURL() -> URL? {
-        pendingAudioURL()?.deletingLastPathComponent().appendingPathComponent("pending-recording.busy")
-    }
-
-    private func touchPendingBusy() {
-        guard let url = pendingBusyURL() else { return }
-        try? Data().write(to: url)
-    }
-
-    private func clearPendingBusy() {
-        guard let url = pendingBusyURL() else { return }
-        try? FileManager.default.removeItem(at: url)
-    }
-
-    private func writePendingAudio(_ audio: [Float]) {
-        guard let url = pendingAudioURL() else { return }
-        let data = audio.withUnsafeBytes { Data($0) }
-        try? data.write(to: url, options: .atomic)
-    }
-
-    private func deletePendingAudio() {
-        guard let url = pendingAudioURL() else { return }
-        try? FileManager.default.removeItem(at: url)
-    }
-
-    private func modelDirectory() -> URL? {
-        FileManager.default
-            .containerURL(forSecurityApplicationGroupIdentifier: RecordingDiagnostic.groupID)?
-            .appendingPathComponent("Models/q8", isDirectory: true)
+        SystemLog.error("dictation", "アプリを開く経路が見つかりませんでした")
+        showMessage("ホーム画面から「音声入力」アプリを開いてください", tone: .warning, duration: 8)
     }
 }
 
+/// The input view must adopt `UIInputViewAudioFeedback` for `playInputClick` to sound.
 private final class ClickableInputView: UIView, UIInputViewAudioFeedback {
     @objc var enableInputClicksWhenVisible: Bool { true }
-}
-
-private func memoryMegabytes() -> Int {
-    var info = task_vm_info_data_t()
-    var count = mach_msg_type_number_t(MemoryLayout.size(ofValue: info) / MemoryLayout<integer_t>.size)
-    let result = withUnsafeMutablePointer(to: &info) {
-        $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
-            task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
-        }
-    }
-    guard result == KERN_SUCCESS else { return -1 }
-    return Int(info.phys_footprint) / (1024 * 1024)
-}
-
-private let dakuten: [String: String] = {
-    let hiragana = [
-        "か": "が", "が": "か", "き": "ぎ", "ぎ": "き", "く": "ぐ", "ぐ": "く", "け": "げ", "げ": "け", "こ": "ご", "ご": "こ",
-        "さ": "ざ", "ざ": "さ", "し": "じ", "じ": "し", "す": "ず", "ず": "す", "せ": "ぜ", "ぜ": "せ", "そ": "ぞ", "ぞ": "そ",
-        "た": "だ", "だ": "た", "ち": "ぢ", "ぢ": "ち", "て": "で", "で": "て", "と": "ど", "ど": "と",
-        "は": "ば", "ば": "ぱ", "ぱ": "は",
-        "ひ": "び", "び": "ぴ", "ぴ": "ひ",
-        "ふ": "ぶ", "ぶ": "ぷ", "ぷ": "ふ",
-        "へ": "べ", "べ": "ぺ", "ぺ": "へ",
-        "ほ": "ぼ", "ぼ": "ぽ", "ぽ": "ほ",
-        "や": "ゃ", "ゃ": "や", "ゆ": "ゅ", "ゅ": "ゆ", "よ": "ょ", "ょ": "よ",
-        "つ": "づ", "づ": "っ", "っ": "つ",
-        "あ": "ぁ", "ぁ": "あ", "い": "ぃ", "ぃ": "い", "う": "ぅ", "ぅ": "う", "え": "ぇ", "ぇ": "え", "お": "ぉ", "ぉ": "お",
-    ]
-    var map = hiragana
-    for (key, value) in hiragana {
-        map[katakanaScalar(key)] = katakanaScalar(value)
-    }
-    return map
-}()
-
-private func katakanaScalar(_ text: String) -> String {
-    text.unicodeScalars.reduce(into: "") { result, scalar in
-        let value = scalar.value
-        if (0x3041...0x3096).contains(value), let converted = Unicode.Scalar(value + 0x60) {
-            result.unicodeScalars.append(converted)
-        } else {
-            result.unicodeScalars.append(scalar)
-        }
-    }
-}
-
-private func pcmFloats(_ data: Data) -> [Float] {
-    var output: [Float] = []
-    output.reserveCapacity(data.count / 2)
-    data.withUnsafeBytes { raw in
-        for sample in raw.bindMemory(to: Int16.self) {
-            output.append(Float(sample) / 32768)
-        }
-    }
-    return output
 }

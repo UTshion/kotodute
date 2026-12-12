@@ -1,5 +1,8 @@
 import XCTest
 
+/// Runs on the iPhone with the 音声入力 keyboard added and full access on.
+/// Voice tests log `RECORDING_CONFIRMED`; the harness on the Mac then speaks
+/// 「明日の朝は七時に起きます。」 near the phone.
 @MainActor
 final class KeyboardUITests: XCTestCase {
     override func setUp() {
@@ -7,721 +10,335 @@ final class KeyboardUITests: XCTestCase {
         XCUIApplication().terminate()
     }
 
-    func testFourATaps() {
-        let app = XCUIApplication()
-        app.launch()
-        let field = editor(in: app)
-        field.tap()
-        for _ in 0..<4 {
-            button(in: app, "あ").tap()
-            Thread.sleep(forTimeInterval: 0.7)
-        }
-        XCTAssertTrue(text(of: field).contains("ああああ"), text(of: field))
+    // MARK: Typing
+
+    func testKanaTapInsertsHiragana() {
+        let (app, field) = launchWithKeyboard()
+        key(app, "あ").tap()
+        XCTAssertTrue(value(field).contains("あ"), value(field))
     }
 
-    func testAKeyTypesHiragana() {
-        let app = XCUIApplication()
-        app.launch()
-        let field = editor(in: app)
-        field.tap()
-        button(in: app, "あ").tap()
-        XCTAssertTrue(text(of: field).contains("あ"))
+    func testToggleInputCyclesAndAdvanceKeySeparates() {
+        let (app, field) = launchWithKeyboard()
+        let a = key(app, "あ")
+        a.tap()
+        a.tap()
+        a.tap()
+        XCTAssertTrue(value(field).hasSuffix("う"), value(field))
+        key(app, "文字送り").tap()
+        a.tap()
+        XCTAssertTrue(value(field).hasSuffix("うあ"), value(field))
     }
 
-    func testSpaceAndNewline() {
-        let app = XCUIApplication()
-        app.launch()
-        let field = editor(in: app)
-        field.tap()
-        button(in: app, "空白").tap()
-        button(in: app, "改行").tap()
-        let value = text(of: field)
-        XCTAssertTrue(value.contains(" ") && value.contains("\n"), value)
-    }
-
-    func testDeleteRemovesCharacter() {
-        let app = XCUIApplication()
-        app.launch()
-        let field = editor(in: app)
-        field.tap()
-        button(in: app, "あ").tap()
-        button(in: app, "削除").tap()
-        XCTAssertFalse(text(of: field).contains("あ"))
-    }
-
-    func testHaDakutenCyclesToPaThenHa() {
-        let app = XCUIApplication()
-        app.launch()
-        let field = editor(in: app)
-        field.tap()
-        button(in: app, "は").tap()
-        let mark = button(in: app, "゛゜")
-        mark.tap()
-        mark.tap()
-        XCTAssertTrue(text(of: field).contains("ぱ"), text(of: field))
-        mark.tap()
-        XCTAssertTrue(text(of: field).hasSuffix("は"), text(of: field))
-    }
-
-    func testDakutenTurnsKaIntoGa() {
-        let app = XCUIApplication()
-        app.launch()
-        let field = editor(in: app)
-        field.tap()
-        button(in: app, "か").tap()
-        button(in: app, "゛゜").tap()
-        XCTAssertTrue(text(of: field).contains("が"))
-    }
-
-    func testNumberModeTypesDigits() {
-        let app = XCUIApplication()
-        app.launch()
-        let field = editor(in: app)
-        field.tap()
-        button(in: app, "ABC").tap()
-        button(in: app, "123").tap()
-        for digit in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"] {
-            button(in: app, digit).tap()
-        }
-        XCTAssertTrue(text(of: field).contains("1234567890"), text(of: field))
+    func testUndoKeyStepsToggleBackwards() {
+        let (app, field) = launchWithKeyboard()
+        let ka = key(app, "か")
+        ka.tap()
+        ka.tap()
+        XCTAssertTrue(value(field).hasSuffix("き"), value(field))
+        key(app, "取り消す").tap()
+        XCTAssertTrue(value(field).hasSuffix("か"), value(field))
     }
 
     func testFlickLeftInsertsKi() {
-        let app = XCUIApplication()
-        app.launch()
-        let field = editor(in: app)
-        field.tap()
-        let ka = button(in: app, "か")
+        let (app, field) = launchWithKeyboard()
+        let ka = key(app, "か")
         let start = ka.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -48, dy: 0)))
-        XCTAssertTrue(text(of: field).contains("き"), text(of: field))
+        XCTAssertTrue(value(field).contains("き"), value(field))
     }
 
-    func testCancelDoesNotInsert() {
-        let app = XCUIApplication()
-        app.launch()
-        let field = editor(in: app)
-        field.tap()
-        let status = app.staticTexts["keyboardStatus"]
-        XCTAssertTrue(status.waitForExistence(timeout: 15))
-        button(in: app, "録音").tap()
-        let started = NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "録音中", "停止")
-        XCTAssertEqual(
-            XCTWaiter().wait(for: [expectation(for: started, evaluatedWith: status)], timeout: 20),
-            .completed,
-            status.exists ? status.label : "キーボードが消えた"
-        )
-        XCTAssertTrue(status.label.contains("録音中"), status.label)
-        button(in: app, "取り消し").tap()
-        XCTAssertEqual(
-            XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label CONTAINS %@", "取り消しました"), evaluatedWith: status)], timeout: 10),
-            .completed
-        )
-        XCTAssertFalse(text(of: field).contains("あ"))
+    func testFlickUpOnPunctuationInsertsQuestionMark() {
+        let (app, field) = launchWithKeyboard()
+        let mark = key(app, "、")
+        let start = mark.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -44)))
+        XCTAssertTrue(value(field).contains("？"), value(field))
     }
 
-    func testSafariAddressBarReceivesHiragana() {
-        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        safari.launch()
-        let names = ["アドレス", "検索またはアドレスを入力", "Address", "TabBarItemTitle", "URL"]
-        var opened = false
-        for name in names {
-            let field = safari.textFields[name]
-            if field.waitForExistence(timeout: 2) {
-                field.tap()
-                opened = true
-                break
-            }
-            let button = safari.buttons[name]
-            if button.waitForExistence(timeout: 1) {
-                button.tap()
-                opened = true
-                break
-            }
-        }
-        XCTAssertTrue(opened, safariHint(safari))
-        for _ in 0..<8 {
-            if safari.buttons.matching(NSPredicate(format: "label == %@", "あ")).firstMatch.exists {
-                break
-            }
-            let next = safari.buttons["次のキーボード"]
-            if next.exists {
-                next.tap()
-            }
-        }
-        let key = safari.buttons.matching(NSPredicate(format: "label == %@", "あ")).firstMatch
-        XCTAssertTrue(key.waitForExistence(timeout: 5), safariHint(safari))
-        key.tap()
-        let typed = safari.textFields.allElementsBoundByIndex.contains { text(of: $0).contains("あ") }
-            || safari.textViews.allElementsBoundByIndex.contains { text(of: $0).contains("あ") }
-        XCTAssertTrue(typed)
+    func testDakutenCyclesHaBaPa() {
+        let (app, field) = launchWithKeyboard()
+        key(app, "は").tap()
+        let mark = key(app, "濁点")
+        mark.tap()
+        XCTAssertTrue(value(field).hasSuffix("ば"), value(field))
+        mark.tap()
+        XCTAssertTrue(value(field).hasSuffix("ぱ"), value(field))
+        mark.tap()
+        XCTAssertTrue(value(field).hasSuffix("は"), value(field))
     }
 
-    func testSafariAddressBarReturnTitle() {
-        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        safari.launch()
-        let names = ["アドレス", "検索またはアドレスを入力", "Address", "TabBarItemTitle", "URL"]
-        var opened = false
-        for name in names {
-            let field = safari.textFields[name]
-            if field.waitForExistence(timeout: 2) {
-                field.tap()
-                opened = true
-                break
-            }
-            let button = safari.buttons[name]
-            if button.waitForExistence(timeout: 1) {
-                button.tap()
-                opened = true
-                break
-            }
-        }
-        XCTAssertTrue(opened, safariHint(safari))
-        for _ in 0..<8 {
-            if safari.buttons.matching(NSPredicate(format: "label == %@", "あ")).firstMatch.exists {
-                break
-            }
-            let next = safari.buttons["次のキーボード"]
-            if next.exists { next.tap() }
-        }
-        XCTAssertTrue(
-            safari.buttons.matching(NSPredicate(format: "label == %@", "あ")).firstMatch.waitForExistence(timeout: 5),
-            safariHint(safari)
-        )
-        let titles = ["開く", "検索", "送信", "完了", "進む", "改行"]
-        let found = titles.first { title in
-            safari.buttons.matching(NSPredicate(format: "label == %@", title)).firstMatch.exists
-        } ?? ""
-        print("SAFARI_RETURN \(found)")
-        XCTAssertTrue(found == "開く" || found == "検索", found)
+    func testDeleteRemovesComposingCharacter() {
+        let (app, field) = launchWithKeyboard()
+        key(app, "あ").tap()
+        key(app, "削除").tap()
+        XCTAssertFalse(value(field).contains("あ"), value(field))
     }
 
-    func testDiagnosticsShowBatteryAndMemory() {
-        let app = XCUIApplication()
-        app.launch()
-        let battery = app.staticTexts["diagnosticBattery"]
-        let memory = app.staticTexts["diagnosticMemory"]
-        XCTAssertTrue(battery.waitForExistence(timeout: 15))
-        XCTAssertTrue(memory.waitForExistence(timeout: 5))
-        XCTAssertTrue(battery.label.contains("%") || battery.label.contains("取れません"), battery.label)
-        XCTAssertTrue(memory.label.contains("MB"), memory.label)
-        print("DIAG \(battery.label) | \(memory.label)")
+    func testReturnConfirmsThenInsertsNewline() {
+        let (app, field) = launchWithKeyboard()
+        key(app, "あ").tap()
+        key(app, "確定").tap()
+        key(app, "改行").tap()
+        key(app, "空白").tap()
+        let text = value(field)
+        XCTAssertTrue(text.hasPrefix("あ\n") && text.hasSuffix(" "), text)
     }
 
-    func testSafariVoiceInsertsJapanese() {
-        let host = XCUIApplication()
-        host.launch()
-        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        safari.launch()
-        let names = ["アドレス", "検索またはアドレスを入力", "Address", "TabBarItemTitle", "URL"]
-        var opened = false
-        for name in names {
-            let field = safari.textFields[name]
-            if field.waitForExistence(timeout: 2) {
-                field.tap()
-                opened = true
-                break
-            }
-            let button = safari.buttons[name]
-            if button.waitForExistence(timeout: 1) {
-                button.tap()
-                opened = true
-                break
-            }
+    func testKatakanaCandidate() {
+        let (app, field) = launchWithKeyboard()
+        key(app, "あ").tap()
+        key(app, "か").tap()
+        let candidate = app.buttons["アカ"]
+        XCTAssertTrue(candidate.waitForExistence(timeout: 5))
+        candidate.tap()
+        XCTAssertTrue(value(field).contains("アカ"), value(field))
+    }
+
+    func testSpaceCyclesCandidatesWhileComposing() {
+        let (app, field) = launchWithKeyboard()
+        key(app, "あ").tap()
+        key(app, "次候補").tap()
+        key(app, "確定").tap()
+        XCTAssertTrue(value(field).contains("ア"), value(field))
+    }
+
+    func testAlphabetModeToggleAndCase() {
+        let (app, field) = launchWithKeyboard()
+        key(app, "ABC").tap()
+        let abc = key(app, "ABC")
+        abc.tap()
+        abc.tap()
+        XCTAssertTrue(value(field).hasSuffix("b"), value(field))
+        key(app, "大文字小文字").tap()
+        XCTAssertTrue(value(field).hasSuffix("B"), value(field))
+    }
+
+    func testNumberModeTypesDigits() {
+        let (app, field) = launchWithKeyboard()
+        key(app, "ABC").tap()
+        key(app, "☆123").tap()
+        for digit in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"] {
+            key(app, digit).tap()
         }
-        XCTAssertTrue(opened, safariHint(safari))
-        for _ in 0..<8 {
-            if safari.buttons.matching(NSPredicate(format: "label == %@", "録音")).firstMatch.exists {
-                break
-            }
-            let next = safari.buttons["次のキーボード"]
-            if next.exists {
-                next.tap()
-            }
-        }
-        let record = safari.buttons.matching(NSPredicate(format: "label == %@", "録音")).firstMatch
-        XCTAssertTrue(record.waitForExistence(timeout: 8), safariHint(safari))
-        record.tap()
-        let status = safari.staticTexts["keyboardStatus"]
-        XCTAssertEqual(
-            XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label CONTAINS %@", "録音中"), evaluatedWith: status)], timeout: 15),
-            .completed,
-            status.label
-        )
+        XCTAssertTrue(value(field).contains("1234567890"), value(field))
+        key(app, "あいう").tap()
+        XCTAssertTrue(key(app, "あ").exists)
+    }
+
+    // MARK: Dictation
+
+    func testCancelRecordingInsertsNothing() {
+        let (app, field) = launchWithKeyboard()
+        let before = value(field)
+        startRecording(app)
+        app.buttons["cancelRecording"].tap()
+        XCTAssertTrue(app.buttons["stopRecording"].waitForNonExistence(timeout: 5))
+        XCTAssertEqual(value(field), before)
+    }
+
+    func testSpokenSentenceInsertsTextAndCanBeUndone() {
+        let (app, field) = launchWithKeyboard(waitForModel: true)
+        startRecording(app)
         NSLog("RECORDING_CONFIRMED")
-        Thread.sleep(forTimeInterval: 12)
-        let stop = safari.buttons.matching(NSPredicate(format: "label == %@", "停止")).firstMatch
-        XCTAssertTrue(stop.waitForExistence(timeout: 5), status.label)
-        stop.tap()
-        let finished = NSPredicate(
-            format: "(label CONTAINS %@ OR label CONTAINS %@ OR label CONTAINS %@) AND NOT (label CONTAINS %@)",
-            "秒",
-            "失敗",
-            "空",
-            "認識中"
-        )
-        XCTAssertEqual(
-            XCTWaiter().wait(for: [expectation(for: finished, evaluatedWith: status)], timeout: 90),
-            .completed,
-            status.label
-        )
-        let heard = NSPredicate(format: "value CONTAINS %@ OR value CONTAINS %@ OR value CONTAINS %@", "時", "朝", "明日")
-        let inserted = safari.textFields.matching(heard).firstMatch.waitForExistence(timeout: 5)
-            || safari.textViews.matching(heard).firstMatch.waitForExistence(timeout: 2)
-        XCTAssertTrue(inserted, status.label)
-    }
-
-    func testNotesNewNoteReceivesHiragana() {
-        let notes = XCUIApplication(bundleIdentifier: "com.apple.mobilenotes")
-        notes.launch()
-        let createNames = ["新規メモ", "New Note"]
-        var created = false
-        for name in createNames {
-            let button = notes.buttons[name]
-            if button.waitForExistence(timeout: 2) {
-                button.tap()
-                created = true
-                break
-            }
+        let recordingStarted = Date()
+        let heard = NSPredicate(format: "value CONTAINS %@ OR value CONTAINS %@ OR value CONTAINS %@ OR value CONTAINS %@", "時", "朝", "明日", "あす")
+        // Auto-stop ends the recording after the sentence; fall back to the stop button.
+        if XCTWaiter().wait(for: [expectation(for: heard, evaluatedWith: field)], timeout: 25) != .completed {
+            let stop = app.buttons["stopRecording"]
+            if stop.exists { stop.tap() }
+            XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: heard, evaluatedWith: field)], timeout: 60), .completed,
+                           app.staticTexts["keyboardStatus"].label)
         }
-        XCTAssertTrue(created, safariHint(notes))
-        typeHiraganaA(in: notes)
-        let typed = notes.textViews.allElementsBoundByIndex.contains { text(of: $0).contains("あ") }
-        XCTAssertTrue(typed)
+        NSLog("INSERTED_AFTER %.1f", Date().timeIntervalSince(recordingStarted))
+        let undo = app.buttons["取り消す"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        undo.tap()
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: NSCompoundPredicate(notPredicateWithSubpredicate: heard), evaluatedWith: field)], timeout: 5), .completed,
+                       value(field))
     }
 
     func testNotesVoiceInsertsJapanese() {
-        let host = XCUIApplication()
-        host.launch()
+        // Load the model in the foreground first, as it is when the app stays resident.
+        _ = launchWithKeyboard(waitForModel: true)
         let notes = XCUIApplication(bundleIdentifier: "com.apple.mobilenotes")
         notes.launch()
         let create = notes.buttons["新規メモ"]
-        XCTAssertTrue(create.waitForExistence(timeout: 8), safariHint(notes))
+        XCTAssertTrue(create.waitForExistence(timeout: 8))
         create.tap()
         let body = notes.textViews.firstMatch
         XCTAssertTrue(body.waitForExistence(timeout: 5))
         body.tap()
-        let before = text(of: body)
-        for _ in 0..<8 {
-            if notes.buttons.matching(NSPredicate(format: "label == %@", "録音")).firstMatch.exists {
-                break
-            }
-            let next = notes.buttons["次のキーボード"]
-            if next.exists {
-                next.tap()
-            }
-        }
-        let record = notes.buttons.matching(NSPredicate(format: "label == %@", "録音")).firstMatch
-        XCTAssertTrue(record.waitForExistence(timeout: 8), safariHint(notes))
-        record.tap()
-        let status = notes.staticTexts["keyboardStatus"]
-        XCTAssertEqual(
-            XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label CONTAINS %@", "録音中"), evaluatedWith: status)], timeout: 15),
-            .completed
-        )
+        switchToOurKeyboard(notes)
+        let before = value(body)
+        startRecording(notes)
         NSLog("RECORDING_CONFIRMED")
-        Thread.sleep(forTimeInterval: 12)
-        let stop = notes.buttons.matching(NSPredicate(format: "label == %@", "停止")).firstMatch
-        XCTAssertTrue(stop.waitForExistence(timeout: 5))
-        stop.tap()
         let heard = NSPredicate(format: "value CONTAINS %@ OR value CONTAINS %@ OR value CONTAINS %@", "時", "朝", "明日")
-        XCTAssertEqual(
-            XCTWaiter().wait(for: [expectation(for: heard, evaluatedWith: body)], timeout: 90),
-            .completed
-        )
-        XCTAssertNotEqual(text(of: body), before)
+        if XCTWaiter().wait(for: [expectation(for: heard, evaluatedWith: body)], timeout: 25) != .completed {
+            let stop = notes.buttons["stopRecording"]
+            if stop.exists { stop.tap() }
+            XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: heard, evaluatedWith: body)], timeout: 60), .completed)
+        }
+        XCTAssertNotEqual(value(body), before)
     }
 
-    func testMailComposeReceivesHiragana() {
-        let mail = XCUIApplication(bundleIdentifier: "com.apple.mobilemail")
-        mail.open(URL(string: "mailto:nobody@example.com")!)
-        XCTAssertTrue(mail.wait(for: .runningForeground, timeout: 8))
-        let ready = mail.buttons["送信"].waitForExistence(timeout: 6) || mail.buttons["Send"].waitForExistence(timeout: 2)
-        XCTAssertTrue(ready, safariHint(mail))
-        typeHiraganaA(in: mail)
-        let typed = mail.textViews.allElementsBoundByIndex.contains { text(of: $0).contains("あ") }
-            || mail.textFields.allElementsBoundByIndex.contains { text(of: $0).contains("あ") }
-        XCTAssertTrue(typed)
-    }
+    // MARK: App
 
-    private func typeHiraganaA(in app: XCUIApplication) {
-        for _ in 0..<8 {
-            if app.buttons.matching(NSPredicate(format: "label == %@", "あ")).firstMatch.exists {
-                break
+    func testDashboardAndSettingsShowGuidance() {
+        let app = XCUIApplication()
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["serviceActivity"].waitForExistence(timeout: 10))
+        app.tabBars.buttons["設定"].tap()
+        for identifier in ["keyboardSetup", "fullAccessHelp", "keyboardClickHelp", "privacyNotice"] {
+            let element = app.descendants(matching: .any)[identifier]
+            for _ in 0..<6 where !element.isHittable {
+                app.swipeUp()
             }
-            let next = app.buttons["次のキーボード"]
-            if next.exists {
-                next.tap()
+            XCTAssertTrue(element.exists, identifier)
+        }
+    }
+
+    /// Saves screenshots of the keyboard and app screens for visual review.
+    func testCaptureScreens() {
+        let (app, _) = launchWithKeyboard()
+        attachScreenshot("keyboard-kana")
+        key(app, "あ").tap()
+        key(app, "か").tap()
+        attachScreenshot("keyboard-composing")
+        let ka = key(app, "な")
+        let center = ka.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        center.press(forDuration: 0.8)
+        key(app, "確定").tap()
+        key(app, "ABC").tap()
+        attachScreenshot("keyboard-alphabet")
+        key(app, "☆123").tap()
+        attachScreenshot("keyboard-number")
+        key(app, "あいう").tap()
+        app.descendants(matching: .any)["voiceKey"].firstMatch.tap()
+        _ = app.staticTexts["recordingTime"].waitForExistence(timeout: 5)
+        Thread.sleep(forTimeInterval: 2)
+        attachScreenshot("keyboard-recording")
+        app.buttons["cancelRecording"].tap()
+        app.swipeDown()
+        app.tap()
+        Thread.sleep(forTimeInterval: 1)
+        app.swipeDown(velocity: .fast)
+        attachScreenshot("dashboard-top")
+        app.swipeUp()
+        attachScreenshot("dashboard-middle")
+        app.tabBars.buttons["設定"].tap()
+        attachScreenshot("settings")
+        app.tabBars.buttons["履歴"].tap()
+        attachScreenshot("history")
+    }
+
+    /// Downloads the standard model from Settings and waits for verification.
+    func testDownloadStandardModel() {
+        let app = XCUIApplication()
+        app.launch()
+        app.tabBars.buttons["設定"].tap()
+        let download = app.buttons["download-q8"]
+        if download.waitForExistence(timeout: 10) {
+            download.tap()
+        }
+        let verified = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "照合済み")).firstMatch
+        XCTAssertTrue(verified.waitForExistence(timeout: 1200))
+    }
+
+    /// Prints the newest system log entries to the test console for diagnosis.
+    func testDumpSystemLog() {
+        let app = XCUIApplication()
+        app.launch()
+        app.tabBars.buttons["設定"].tap()
+        let link = app.buttons["システムログ"]
+        for _ in 0..<6 where !link.isHittable { app.swipeUp() }
+        link.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        // Notices and errors only, so the interesting entries fit on screen.
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "重要度")).firstMatch.tap()
+        app.buttons["すべて"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1)
+        var texts: [String] = []
+        for _ in 0..<10 {
+            for label in app.collectionViews.firstMatch.staticTexts.allElementsBoundByIndex.map(\.label)
+            where !texts.contains(label) {
+                texts.append(label)
             }
+            app.collectionViews.firstMatch.swipeUp(velocity: .slow)
         }
-        let key = app.buttons.matching(NSPredicate(format: "label == %@", "あ")).firstMatch
-        XCTAssertTrue(key.waitForExistence(timeout: 5), safariHint(app))
-        key.tap()
+        let attachment = XCTAttachment(string: texts.joined(separator: "\n"))
+        attachment.name = "system-log"
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
-    func testModelDownloadFailureThenRetry() {
-        let app = XCUIApplication()
-        app.launchArguments = ["-CorruptModelVocab", "-FailModelDownload"]
-        app.launch()
-        let download = app.buttons["モデルを取得"]
-        XCTAssertTrue(download.waitForExistence(timeout: 15))
-        let enabled = NSPredicate(format: "enabled == true")
-        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: enabled, evaluatedWith: download)], timeout: 30), .completed)
-        download.tap()
-        XCTAssertTrue(app.staticTexts["取得に失敗しました。再試行できます。"].waitForExistence(timeout: 15))
+    // MARK: Helpers
 
-        app.terminate()
-        app.launchArguments = []
-        app.launch()
-        let retry = app.buttons["モデルを取得"]
-        XCTAssertTrue(retry.waitForExistence(timeout: 15))
-        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: enabled, evaluatedWith: retry)], timeout: 30), .completed)
-        retry.tap()
-        let ready = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "モデルを確認しました")).firstMatch
-        XCTAssertTrue(ready.waitForExistence(timeout: 120))
+    private func attachScreenshot(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
-    func testRerecordAfterCancel() {
+    private func launchWithKeyboard(waitForModel: Bool = false) -> (XCUIApplication, XCUIElement) {
         let app = XCUIApplication()
         app.launch()
-        editor(in: app).tap()
-        let status = app.staticTexts["keyboardStatus"]
-        XCTAssertTrue(status.waitForExistence(timeout: 15))
-        button(in: app, "録音").tap()
-        XCTAssertEqual(
-            XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label CONTAINS %@", "録音中"), evaluatedWith: status)], timeout: 15),
-            .completed
-        )
-        button(in: app, "取り消し").tap()
-        XCTAssertEqual(
-            XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label CONTAINS %@", "取り消しました"), evaluatedWith: status)], timeout: 10),
-            .completed
-        )
-        button(in: app, "録音").tap()
-        XCTAssertEqual(
-            XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label CONTAINS %@", "録音中"), evaluatedWith: status)], timeout: 15),
-            .completed
-        )
-        button(in: app, "停止").tap()
-        let done = NSPredicate(
-            format: "(label CONTAINS %@ OR label CONTAINS %@) AND NOT (label CONTAINS %@) AND NOT (label CONTAINS %@)",
-            "秒",
-            "失敗",
-            "録音中",
-            "認識中"
-        )
-        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: done, evaluatedWith: status)], timeout: 90), .completed)
-    }
-
-    func testGuidanceAndPrivacyVisible() {
-        let app = XCUIApplication()
-        app.launch()
-        let source = app.staticTexts["FluidInference/cohere-transcribe-2.0-nano-coreml"]
-        XCTAssertTrue(source.waitForExistence(timeout: 15))
-        let privacy = app.descendants(matching: .any)["privacyNotice"]
-        let fullAccess = app.descendants(matching: .any)["fullAccessHelp"]
-        let setup = app.descendants(matching: .any)["keyboardSetup"]
-        let clicks = app.descendants(matching: .any)["keyboardClickHelp"]
-        for _ in 0..<8 where !privacy.exists || !fullAccess.exists || !setup.exists || !clicks.exists {
-            app.swipeUp()
+        if waitForModel {
+            // Everyday use has the model resident; wait for the preload like a warm app.
+            let activity = app.descendants(matching: .any)["serviceActivity"]
+            let ready = NSPredicate(format: "label CONTAINS %@", "待機中")
+            XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: ready, evaluatedWith: activity)], timeout: 90), .completed)
         }
-        XCTAssertTrue(setup.waitForExistence(timeout: 3))
-        XCTAssertTrue(fullAccess.waitForExistence(timeout: 3))
-        XCTAssertTrue(clicks.waitForExistence(timeout: 3))
-        XCTAssertTrue(privacy.waitForExistence(timeout: 3))
-    }
-
-    func testMailVoiceInsertsJapanese() {
-        let host = XCUIApplication()
-        host.launch()
-        let mail = XCUIApplication(bundleIdentifier: "com.apple.mobilemail")
-        mail.open(URL(string: "mailto:nobody@example.com")!)
-        XCTAssertTrue(mail.wait(for: .runningForeground, timeout: 20))
-        let body = mail.textViews.allElementsBoundByIndex.last { view in
-            let label = view.label
-            return !label.contains("宛先") && !label.contains("件名") && !label.contains("@")
-        }
-        XCTAssertNotNil(body, "本文の入力欄が無い")
-        body?.tap()
-        let record = mail.buttons.matching(NSPredicate(format: "label == %@", "録音")).firstMatch
-        if !record.waitForExistence(timeout: 8) {
-            let next = mail.buttons["次のキーボード"]
-            if next.exists { next.tap() }
-        }
-        XCTAssertTrue(record.waitForExistence(timeout: 8))
-        record.tap()
-        let status = mail.staticTexts["keyboardStatus"]
-        XCTAssertEqual(
-            XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label CONTAINS %@", "録音中"), evaluatedWith: status)], timeout: 20),
-            .completed
-        )
-        NSLog("RECORDING_CONFIRMED")
-        Thread.sleep(forTimeInterval: 12)
-        mail.buttons.matching(NSPredicate(format: "label == %@", "停止")).firstMatch.tap()
-        let inserted = NSPredicate(format: "label CONTAINS %@ AND (label CONTAINS %@ OR label CONTAINS %@ OR label CONTAINS %@)", "挿入済み", "時", "朝", "明日")
-        XCTAssertEqual(
-            XCTWaiter().wait(for: [expectation(for: inserted, evaluatedWith: status)], timeout: 90),
-            .completed,
-            status.label
-        )
-    }
-
-    func testDiscardMailDraft() {
-        let mail = XCUIApplication(bundleIdentifier: "com.apple.mobilemail")
-        mail.launch()
-        let cancel = mail.buttons["キャンセル"]
-        if cancel.waitForExistence(timeout: 4) {
-            cancel.tap()
-            let discard = mail.buttons["削除"]
-            if discard.waitForExistence(timeout: 3) {
-                discard.tap()
-            }
-        }
-    }
-
-    func testImmediateStopShowsResult() {
-        let app = XCUIApplication()
-        app.launch()
-        editor(in: app).tap()
-        let status = app.staticTexts["keyboardStatus"]
-        XCTAssertTrue(status.waitForExistence(timeout: 15))
-        button(in: app, "録音").tap()
-        XCTAssertEqual(
-            XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label CONTAINS %@", "録音中"), evaluatedWith: status)], timeout: 15),
-            .completed
-        )
-        button(in: app, "停止").tap()
-        let done = NSPredicate(
-            format: "(label CONTAINS %@ OR label CONTAINS %@ OR label CONTAINS %@) AND NOT (label CONTAINS %@)",
-            "空",
-            "失敗",
-            "停止",
-            "録音中"
-        )
-        XCTAssertEqual(
-            XCTWaiter().wait(for: [expectation(for: done, evaluatedWith: status)], timeout: 90),
-            .completed,
-            status.label
-        )
-    }
-
-    func testRecordingCapIsShown() {
-        let app = XCUIApplication()
-        app.launch()
-        editor(in: app).tap()
-        let status = app.staticTexts["keyboardStatus"]
-        XCTAssertTrue(status.waitForExistence(timeout: 15))
-        button(in: app, "録音").tap()
-        XCTAssertEqual(
-            XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label CONTAINS %@", "録音中"), evaluatedWith: status)], timeout: 15),
-            .completed
-        )
-        let capped = NSPredicate(format: "label CONTAINS %@", "90秒を超えた分は捨てました")
-        XCTAssertEqual(
-            XCTWaiter().wait(for: [expectation(for: capped, evaluatedWith: status)], timeout: 120),
-            .completed,
-            status.label
-        )
-        button(in: app, "取り消し").tap()
-    }
-
-    func testLongRecordingKeepsSpeechAfter35Seconds() {
-        let app = XCUIApplication()
-        app.launch()
-        let field = editor(in: app)
-        field.tap()
-        button(in: app, "録音").tap()
-        let status = app.staticTexts["keyboardStatus"]
-        XCTAssertEqual(
-            XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label CONTAINS %@", "録音中"), evaluatedWith: status)], timeout: 15),
-            .completed
-        )
-        print("RECORDING_CONFIRMED")
-        Thread.sleep(forTimeInterval: 55)
-        button(in: app, "停止").tap()
-        let heard = NSPredicate(
-            format: "(value CONTAINS %@ OR value CONTAINS %@) AND value CONTAINS %@",
-            "明日",
-            "あす",
-            "天気"
-        )
-        XCTAssertEqual(
-            XCTWaiter().wait(for: [expectation(for: heard, evaluatedWith: field)], timeout: 120),
-            .completed,
-            text(of: field)
-        )
-    }
-
-    func testSpokenSentenceInsertsText() {
-        let app = XCUIApplication()
-        app.launch()
-        let field = editor(in: app)
-        button(in: app, "録音").tap()
-        let status = app.staticTexts["keyboardStatus"]
-        XCTAssertEqual(
-            XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label CONTAINS %@", "録音中"), evaluatedWith: status)], timeout: 15),
-            .completed
-        )
-        NSLog("RECORDING_CONFIRMED")
-        Thread.sleep(forTimeInterval: 12)
-        XCTAssertTrue(status.exists, "キーボードが消えた")
-        XCTAssertTrue(status.label.contains("録音中"), status.label)
-        let stop = app.buttons.matching(NSPredicate(format: "label == %@", "停止")).firstMatch
-        XCTAssertTrue(stop.waitForExistence(timeout: 5), status.label)
-        stop.tap()
-        let phase = app.staticTexts["keyboardPhase"]
-        let deadline = Date().addingTimeInterval(90)
-        var matched = false
-        var lastPhase = ""
-        while Date() < deadline {
-            let token = phase.exists ? phase.label : "GONE"
-            if token != lastPhase {
-                NSLog("PHASE %@", token)
-                lastPhase = token
-            }
-            let value = text(of: field)
-            if value.contains("時") || value.contains("朝") || value.contains("明日") {
-                matched = true
-                break
-            }
-            Thread.sleep(forTimeInterval: 2)
-        }
-        if !matched {
-            var trace = app.staticTexts["keyboardTrace"]
-            for _ in 0..<4 where !trace.exists {
-                app.swipeDown()
-                trace = app.staticTexts["keyboardTrace"]
-            }
-            NSLog("TRACE %@", trace.exists ? trace.label : "missing")
-        }
-        XCTAssertTrue(matched, lastPhase)
-    }
-
-    func testKanaPunctuation() {
-        let app = XCUIApplication()
-        app.launch()
-        let field = editor(in: app)
-        field.tap()
-        button(in: app, "、").tap()
-        let mark = button(in: app, "、")
-        let start = mark.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: -36, dy: 0)))
-        let value = text(of: field)
-        XCTAssertTrue(value.contains("、") && value.contains("。"), value)
-    }
-
-    func testShiftTypesCapital() {
-        let app = XCUIApplication()
-        app.launch()
-        let field = editor(in: app)
-        field.tap()
-        button(in: app, "ABC").tap()
-        button(in: app, "大").tap()
-        button(in: app, "Q").tap()
-        button(in: app, "小").tap()
-        button(in: app, "q").tap()
-        let value = text(of: field)
-        XCTAssertTrue(value.contains("Q") && value.contains("q"), value)
-    }
-
-    func testURLFieldShowsDotCom() {
-        let app = XCUIApplication()
-        app.launch()
-        let field = app.textFields["urlField"]
-        XCTAssertTrue(field.waitForExistence(timeout: 10))
-        field.tap()
-        button(in: app, ".com").tap()
-        XCTAssertTrue(text(of: field).contains(".com"), text(of: field))
-    }
-
-    func testSearchFieldShowsSearchKey() {
-        let app = XCUIApplication()
-        app.launch()
-        let search = app.textFields["searchField"]
-        XCTAssertTrue(search.waitForExistence(timeout: 10))
-        search.tap()
-        _ = app.staticTexts["keyboardStatus"].waitForExistence(timeout: 15)
-        let key = app.buttons.matching(NSPredicate(format: "label == %@", "検索")).firstMatch
-        XCTAssertTrue(key.waitForExistence(timeout: 15), key.label)
-    }
-
-    func testKatakanaAandDakuten() {
-        let app = XCUIApplication()
-        app.launch()
-        let field = editor(in: app)
-        field.tap()
-        let kana = app.buttons.matching(NSPredicate(format: "label == %@", "カナ")).firstMatch
-        XCTAssertTrue(kana.waitForExistence(timeout: 10), app.buttons.allElementsBoundByIndex.prefix(24).map(\.label).joined(separator: "|"))
-        kana.tap()
-        button(in: app, "ア").tap()
-        button(in: app, "カ").tap()
-        button(in: app, "゛゜").tap()
-        let value = text(of: field)
-        XCTAssertTrue(value.contains("ア") && value.contains("ガ"), value)
-    }
-
-    func testSymbolModeTypesSlash() {
-        let app = XCUIApplication()
-        app.launch()
-        let field = editor(in: app)
-        field.tap()
-        button(in: app, "ABC").tap()
-        button(in: app, "123").tap()
-        button(in: app, "記号").tap()
-        button(in: app, "/").tap()
-        button(in: app, ":").tap()
-        XCTAssertTrue(text(of: field).contains("/:"), text(of: field))
-    }
-
-    func testAsciiPeriod() {
-        let app = XCUIApplication()
-        app.launch()
-        let field = editor(in: app)
-        field.tap()
-        button(in: app, "ABC").tap()
-        button(in: app, "123").tap()
-        button(in: app, ".").tap()
-        XCTAssertTrue(text(of: field).contains("."))
-    }
-
-    private func editor(in app: XCUIApplication) -> XCUIElement {
         let field = app.textViews["dictationField"]
-        if !field.waitForExistence(timeout: 8) {
+        for _ in 0..<4 where !field.isHittable {
             app.swipeUp()
         }
-        XCTAssertTrue(field.waitForExistence(timeout: 8), app.navigationBars.firstMatch.identifier)
+        XCTAssertTrue(field.waitForExistence(timeout: 8))
         field.tap()
-        let ours = app.buttons.matching(NSPredicate(format: "label == %@", "録音")).firstMatch
-        for _ in 0..<8 where !ours.exists {
-            let next = app.buttons["次のキーボード"]
-            if next.waitForExistence(timeout: 2) {
-                next.tap()
+        switchToOurKeyboard(app)
+        return (app, field)
+    }
+
+    private func switchToOurKeyboard(_ app: XCUIApplication) {
+        let ours = app.descendants(matching: .any)["voiceKey"]
+        // A plain globe tap only toggles between the two most recent keyboards, so pick ours
+        // from the list that a long press opens.
+        for _ in 0..<3 where !ours.waitForExistence(timeout: 3) {
+            let globe = app.buttons["次のキーボード"]
+            guard globe.waitForExistence(timeout: 3) else { continue }
+            globe.press(forDuration: 1.5)
+            let items = app.descendants(matching: .any).matching(NSPredicate(
+                format: "label == %@ AND identifier != %@ AND elementType != %d",
+                "音声入力", "dictation", XCUIElement.ElementType.application.rawValue))
+            // The dashboard title has the same label; the keyboard list sits just above the globe.
+            let lowerHalf = app.frame.height / 2
+            _ = items.firstMatch.waitForExistence(timeout: 3)
+            if let item = items.allElementsBoundByIndex.filter({ $0.exists && $0.frame.minY > lowerHalf })
+                .max(by: { $0.frame.minY < $1.frame.minY }) {
+                item.tap()
+            } else {
+                NSLog("SWITCH list item not found")
             }
         }
         XCTAssertTrue(ours.waitForExistence(timeout: 5), "音声入力キーボードが出ていない")
-        return field
     }
 
-    private func button(in app: XCUIApplication, _ label: String) -> XCUIElement {
-        let key = app.buttons.matching(NSPredicate(format: "label == %@", label)).firstMatch
-        XCTAssertTrue(key.waitForExistence(timeout: 10), label)
-        return key
+    private func startRecording(_ app: XCUIApplication) {
+        app.descendants(matching: .any)["voiceKey"].firstMatch.tap()
+        let clock = app.staticTexts["recordingTime"]
+        let running = NSPredicate(format: "label MATCHES %@", "^[0-9]+:[0-9]{2}$")
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: running, evaluatedWith: clock)], timeout: 15), .completed,
+                       app.staticTexts["keyboardStatus"].exists ? app.staticTexts["keyboardStatus"].label : "状態なし")
     }
 
-    private func text(of field: XCUIElement) -> String {
+    private func key(_ app: XCUIApplication, _ label: String) -> XCUIElement {
+        let element = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
+        XCTAssertTrue(element.waitForExistence(timeout: 8), label)
+        return element
+    }
+
+    private func value(_ field: XCUIElement) -> String {
         field.value as? String ?? ""
-    }
-
-    @MainActor
-    private func safariHint(_ safari: XCUIApplication) -> String {
-        var labels: [String] = []
-        let elements = safari.textFields.allElementsBoundByIndex + safari.buttons.allElementsBoundByIndex
-        for element in elements.prefix(24) {
-            let label = element.label
-            if label.count <= 16, !label.contains("."), !label.contains("/"), !label.contains("@") {
-                labels.append(label)
-            }
-        }
-        return labels.joined(separator: ",")
     }
 }

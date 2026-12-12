@@ -33,21 +33,6 @@ final class WebAudioCapture: NSObject {
         installWebViewIfNeeded()
     }
 
-    /// Drops the hidden web view before Core ML load so its processes can exit.
-    func releaseForInference() {
-        heartbeat?.invalidate()
-        heartbeat = nil
-        guard let webView else { return }
-        webView.stopLoading()
-        webView.configuration.userContentController.removeScriptMessageHandler(forName: "capture")
-        webView.uiDelegate = nil
-        webView.navigationDelegate = nil
-        webView.removeFromSuperview()
-        self.webView = nil
-        isReady = false
-        isCapturing = false
-    }
-
     private func installWebViewIfNeeded() {
         guard webView == nil, let hostView else { return }
         let configuration = WKWebViewConfiguration()
@@ -83,8 +68,12 @@ final class WebAudioCapture: NSObject {
         heartbeat = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.webView?.evaluateJavaScript("captureHeartbeat()") }
         }
-        webView?.evaluateJavaScript("startCapture(); 0") { [weak self] _, error in
-            if let error { Task { @MainActor in self?.finish(reason: "start failed: \(error.localizedDescription)") } }
+        Task { [weak self] in
+            do {
+                _ = try await self?.webView?.evaluateJavaScript("startCapture(); 0")
+            } catch {
+                self?.finish(reason: "start failed: \(error.localizedDescription)")
+            }
         }
     }
 
@@ -100,11 +89,6 @@ final class WebAudioCapture: NSObject {
             self.stopTask = nil
             self.finish(reason: "stopped")
         }
-    }
-
-    func tearDown() {
-        stop()
-        releaseForInference()
     }
 
     private func finish(reason: String) {
