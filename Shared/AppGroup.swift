@@ -3,7 +3,15 @@ import Foundation
 
 /// The app group shared by the containing app and the keyboard extension.
 nonisolated enum AppGroup {
-    static let identifier = "group.shion.localvoicekeyboard"
+    private static let baseIdentifier = "group.shion.localvoicekeyboard"
+
+    /// The group as signed. AltStore re-signs with the installing user's team and renames the
+    /// group to `<base>.<team ID>`, listing the new name under `ALTAppGroups` in every bundle's
+    /// Info.plist (the app's and each extension's), so all three processes agree on it.
+    static let identifier: String = {
+        let groups = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] ?? []
+        return groups.first { $0.hasPrefix(baseIdentifier) } ?? baseIdentifier
+    }()
 
     /// URL scheme the keyboard uses to bring the containing app to the foreground.
     static let openAppURL = URL(string: "localvoicekeyboard://open")!
