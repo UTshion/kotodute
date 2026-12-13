@@ -1,9 +1,11 @@
+import KanaKanjiConversion
 import UIKit
 
 /// Japanese kana 10-key keyboard with on-device dictation.
 ///
 /// Typing mirrors the system Kana keyboard: toggle input, flicks, ゛゜小, underlined composing
-/// text confirmed with 確定, and 次候補 cycling through hiragana / katakana candidates.
+/// text confirmed with 確定, and 次候補 cycling through kana-kanji conversions (`KanaKanjiEngine`)
+/// and hiragana / katakana candidates.
 /// Dictation records here and is recognised by the containing app (see `DictationChannel`).
 final class KeyboardViewController: UIInputViewController {
     private let candidateBar = CandidateBarView()
@@ -19,8 +21,13 @@ final class KeyboardViewController: UIInputViewController {
     private var lastKeyboardType: UIKeyboardType?
     private var composing = ""
     private var composingIsMarked = false
+    /// What each candidate puts in the document (a first-clause conversion plus the rest of the
+    /// reading), with the bar's label and the conversion it came from (nil for kana variants).
     private var candidates: [String] = []
+    private var candidateLabels: [String] = []
+    private var conversions: [KanaKanjiEngine.Conversion?] = []
     private var selectedCandidate: Int?
+    private var kanaKanji: KanaKanjiEngine?
     private var toggle: (keyID: String, cycle: [String], index: Int)?
     private var lastOwnEdit = Date.distantPast
     private var showingKaomoji = false
@@ -110,6 +117,8 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         DictationChannel.writeKeyboardStatus(.init(updatedAt: Date(), hasFullAccess: hasFullAccess))
+        // The app may have downloaded the conversion model since the engine was created.
+        if kanaKanji?.usesNeuralModel == false, composing.isEmpty { kanaKanji = nil }
         if DictationSettings.keyHaptics, hasFullAccess {
             keyHaptic = UIImpactFeedbackGenerator(style: .light)
             keyHaptic?.prepare()
@@ -185,8 +194,8 @@ final class KeyboardViewController: UIInputViewController {
         guard Date().timeIntervalSince(lastOwnEdit) > 0.4 else { return }
         if !composing.isEmpty {
             composing = ""
-            candidates = []
-            selectedCandidate = nil
+            clearCandidates()
+            kanaKanji?.reset()
             refreshComposingUI()
         }
         toggle = nil
@@ -270,7 +279,7 @@ final class KeyboardViewController: UIInputViewController {
             }
         case .returnKey:
             if !composing.isEmpty {
-                commitComposing()
+                commitComposing(keepingRemainder: true)
             } else {
                 edit { textDocumentProxy.insertText("\n") }
             }
@@ -399,18 +408,53 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func updateCandidates() {
+        clearCandidates()
         guard !composing.isEmpty else {
-            candidates = []
             refreshComposingUI()
             return
         }
-        var list: [String] = []
-        for candidate in [composing, KanaTables.hiragana(composing), KanaTables.katakana(composing),
-                          KanaTables.halfwidth(KanaTables.katakana(composing))] where !list.contains(candidate) {
-            list.append(candidate)
+        func add(_ label: String, shows text: String, from conversion: KanaKanjiEngine.Conversion?) {
+            guard !text.isEmpty, !candidates.contains(text) else { return }
+            candidates.append(text)
+            candidateLabels.append(label)
+            conversions.append(conversion)
         }
-        candidates = list
+        add(composing, shows: composing, from: nil)
+        for conversion in kanaKanjiEngine().conversions(for: composing, leftContext: textBeforeComposing()) {
+            add(conversion.text, shows: conversion.text + conversion.remainder, from: conversion)
+        }
+        for kana in [KanaTables.hiragana(composing), KanaTables.katakana(composing),
+                     KanaTables.halfwidth(KanaTables.katakana(composing))] {
+            add(kana, shows: kana, from: nil)
+        }
         refreshComposingUI()
+    }
+
+    private func clearCandidates() {
+        candidates = []
+        candidateLabels = []
+        conversions = []
+        selectedCandidate = nil
+    }
+
+    /// Created on first use, so a keyboard that only dictates never reads the dictionary.
+    /// The app group (learning data and the neural model) is only readable with full access.
+    private func kanaKanjiEngine() -> KanaKanjiEngine {
+        if let kanaKanji { return kanaKanji }
+        let learning = hasFullAccess ? AppGroup.url("Library/KanaKanji", isDirectory: true) : nil
+        let model = hasFullAccess && ConversionModel.isSupported ? ConversionModel.installedURL : nil
+        let engine = KanaKanjiEngine(learningDirectory: learning, neuralModel: model)
+        kanaKanji = engine
+        SystemLog.info("keyboard", "かな漢字変換を準備しました（\(model == nil ? "辞書のみ" : "Zenzai"), \(processMemoryMegabytes()) MB）")
+        return engine
+    }
+
+    /// Text before the composing part, which Zenzai reads as context.
+    private func textBeforeComposing() -> String? {
+        guard var text = textDocumentProxy.documentContextBeforeInput else { return nil }
+        let shown = displayedComposing
+        if text.hasSuffix(shown) { text.removeLast(shown.count) }
+        return text
     }
 
     private func nextCandidate() {
@@ -434,7 +478,7 @@ final class KeyboardViewController: UIInputViewController {
         let before = displayedComposing
         selectedCandidate = index
         show(candidate: displayedComposing, replacing: before)
-        commitComposing()
+        commitComposing(keepingRemainder: true)
     }
 
     private func show(candidate: String, replacing before: String) {
@@ -448,15 +492,33 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    private func commitComposing() {
+    /// Confirms the composing text as shown. With `keepingRemainder`, a conversion of only the
+    /// first clause confirms that clause and leaves the rest of the reading to convert next,
+    /// as the system keyboard does.
+    private func commitComposing(keepingRemainder: Bool = false) {
         guard !composing.isEmpty else { return }
+        let conversion = selectedCandidate.flatMap { conversions.indices.contains($0) ? conversions[$0] : nil }
+        if keepingRemainder, let conversion, !conversion.remainder.isEmpty {
+            if composingIsMarked {
+                setMarked(conversion.text)
+                edit { textDocumentProxy.unmarkText() }
+            }
+            kanaKanji?.commit(conversion)
+            composing = conversion.remainder
+            toggle = nil
+            // Unmarked, the document already ends with the remainder.
+            if composingIsMarked { setMarked(composing) }
+            updateCandidates()
+            return
+        }
         if composingIsMarked {
             setMarked(displayedComposing)
             edit { textDocumentProxy.unmarkText() }
         }
+        if let conversion { kanaKanji?.commit(conversion) }
+        kanaKanji?.reset()
         composing = ""
-        candidates = []
-        selectedCandidate = nil
+        clearCandidates()
         toggle = nil
         refreshComposingUI()
     }
@@ -485,7 +547,7 @@ final class KeyboardViewController: UIInputViewController {
             keyboardView.spaceTitle = "次候補"
             keyboardView.returnTitle = "確定"
             keyboardView.returnIsAccent = false
-            setBar(.candidates(candidates, selected: selectedCandidate))
+            setBar(.candidates(candidateLabels, selected: selectedCandidate))
         }
     }
 

@@ -49,6 +49,7 @@ final class DictationService {
             if downloadRequested {
                 await downloadRequestedModel()
             }
+            await ConversionModelStore.ensureInstalled()
         }
         diskTask = Task { [weak self] in
             while !Task.isCancelled {
