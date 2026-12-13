@@ -141,12 +141,38 @@ struct SettingsView: View {
             } label: {
                 Label("ストレージ", systemImage: "internaldrive")
             }
+            NavigationLink {
+                LicensesView()
+            } label: {
+                Label("ライセンス", systemImage: "doc.text")
+            }
             Label("すべて端末内で処理", systemImage: "lock.shield")
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("privacyNotice")
         } header: {
             InfoHeader(title: "サポートとプライバシー", info: "音声は端末の中だけで文字にします。認識に通信も API キーも使いません。通信はモデルの取得だけです。録音は認識が終わると消え、文章の履歴はこの端末にだけ残ります。")
         }
+    }
+}
+
+/// The notices for the bundled third-party software and the downloaded models.
+private struct LicensesView: View {
+    private let text: String = {
+        guard let url = Bundle.main.url(forResource: "THIRD_PARTY_NOTICES", withExtension: "md"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return "" }
+        return text
+    }()
+
+    var body: some View {
+        ScrollView {
+            Text(text)
+                .font(.caption.monospaced())
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding()
+        }
+        .navigationTitle("ライセンス")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

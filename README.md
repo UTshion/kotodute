@@ -1,4 +1,4 @@
-# Local Voice Keyboard
+# kotodute
 
 A Japanese kana keyboard for iPhone with fully on-device dictation.
 Tap the mic on the keyboard, speak, and the text lands in whatever app you are typing in.
@@ -11,6 +11,8 @@ No audio or text ever leaves the phone.
 - **Works from the keyboard alone**: recognition runs in an Audio Unit extension that the keyboard hosts, so the containing app does not need to be open.
 - **Live preview**: partial results appear in the candidate bar while you speak, and recording can stop by itself when you stop talking.
 - **Clean-up**: optional filler-word removal and a replacement dictionary.
+- **Kana-kanji conversion**: [AzooKeyKanaKanjiConverter](https://github.com/azooKey/AzooKeyKanaKanjiConverter) with its default dictionary, plus the Zenzai neural model ([zenz-v3.2-small](https://huggingface.co/Miwa-Keita/zenz-v3.2-small-gguf)) on devices with 4 GB of memory or more.
+  The conversion model is downloaded by the app (about 74 MB); until then, and on smaller devices, conversion uses the dictionary alone.
 - **A native-feeling flick keyboard**: modelled on the system kana keyboard, with a Liquid Glass flick guide.
 - **Dashboard**: time saved against typing, characters, streaks with a month calendar, speaking pace, and wait times.
   Totals are kept separately from history, so deleting history leaves the stats unchanged.
@@ -72,11 +74,14 @@ Later ones start right away.
 The models are downloaded from [FluidInference/cohere-transcribe-2.0-nano-coreml](https://huggingface.co/FluidInference/cohere-transcribe-2.0-nano-coreml) on Hugging Face and checked against their SHA-256 hashes.
 See the model card for the model's license and terms.
 
+The kana-kanji conversion model, [zenz-v3.2-small](https://huggingface.co/Miwa-Keita/zenz-v3.2-small-gguf) by Miwa-Keita (Q5_K_M, about 74 MB), is downloaded from Hugging Face the same way.
+It is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) and used unmodified.
+
 ## Privacy
 
 - Audio is recognized on the device and deleted once its text is delivered.
 - History, stats, and logs stay in the app's own and App Group containers on the device.
-- Network access is used only to download the model.
+- Network access is used only to download the models.
 
 ## Super thanks
 
@@ -89,10 +94,15 @@ It borrows heavily from their ideas, and it would not exist without them.
 - **[Superwhisper](https://superwhisper.com)**: for setting the bar on what fast, delightful voice typing feels like, and for inspiring the keyboard-first experience here.
 - **[FluidAudio](https://github.com/FluidInference/FluidAudio)** by FluidInference: the Core ML speech toolkit that makes running the model on an iPhone practical, and the converted models it is published with.
 - **[Cohere](https://cohere.com)**: for the Transcribe model.
+- **[azooKey](https://github.com/azooKey/azooKey)** by Miwa / Ensan and contributors: the kana-kanji converter, its dictionary, and the Zenzai conversion models that power typing in the keyboard.
 
-Local Voice Keyboard is an independent personal project.
+kotodute is an independent personal project.
 It is not affiliated with or endorsed by any of the projects above.
 
-## Development notes
+## Licenses
 
-Design decisions and device test results are recorded in Japanese in [`DECISIONS.md`](DECISIONS.md).
+The app bundles open-source software under the MIT, Apache 2.0, and BSD licenses, and data under CC BY-SA 4.0.
+Their notices are in [`LocalVoiceKeyboard/Licenses/THIRD_PARTY_NOTICES.md`](LocalVoiceKeyboard/Licenses/THIRD_PARTY_NOTICES.md), which the app also shows under **設定 › ライセンス**.
+
+FluidAudio ships English text-to-speech pronunciation data generated from GPL-3.0 and CC BY-SA sources.
+This app uses only FluidAudio's speech recognition, so a build phase removes that data from the app and the Audio Unit extension.
