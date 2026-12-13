@@ -129,10 +129,9 @@ final class DictationService {
             format: "%.0f 秒間: アプリの書き込み %@、端末の空き %@（%@/秒）、空き %@",
             seconds, DiskMonitor.megabytes(written), DiskMonitor.megabytes(freed),
             DiskMonitor.megabytes(Int64(Double(freed) / seconds)), DiskMonitor.megabytes(current.freeBytes))
+        // Only unusual write rates are recorded; a line every minute would itself add writes.
         if Double(-freed) / seconds > 1_000_000 || Double(written) / seconds > 1_000_000 {
             SystemLog.notice("disk", message)
-        } else {
-            SystemLog.debug("disk", message)
         }
     }
 }
