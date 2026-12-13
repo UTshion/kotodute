@@ -50,6 +50,83 @@ Built from these sources:
 - Mozc emoji data, Copyright 2010-2018, Google Inc. (BSD 3-clause license): https://github.com/google/mozc
 - Unicode emoji data and CLDR annotations, Copyright (c) 1991-2025 Unicode, Inc. (Unicode License v3): https://www.unicode.org/license.txt
 
+Mozc emoji data (BSD 3-clause license):
+
+```
+Copyright 2010-2018, Google Inc.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+  * Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
+  * Redistributions in binary form must reproduce the above
+    copyright notice, this list of conditions and the following disclaimer
+    in the documentation and/or other materials provided with the
+    distribution.
+  * Neither the name of Google Inc. nor the names of its
+    contributors may be used to endorse or promote products derived from
+    this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+Unicode emoji data and CLDR annotations (Unicode License v3):
+
+```
+UNICODE LICENSE V3
+
+COPYRIGHT AND PERMISSION NOTICE
+
+Copyright © 1991-2025 Unicode, Inc.
+
+NOTICE TO USER: Carefully read the following legal agreement. BY
+DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR
+SOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE
+TERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT
+DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of data files and any associated documentation (the "Data Files") or
+software and any associated documentation (the "Software") to deal in the
+Data Files or Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, and/or sell
+copies of the Data Files or Software, and to permit persons to whom the
+Data Files or Software are furnished to do so, provided that either (a)
+this copyright and permission notice appear with all copies of the Data
+Files or Software, or (b) this copyright and permission notice appear in
+associated Documentation.
+
+THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
+THIRD PARTY RIGHTS.
+
+IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE
+BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,
+OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
+WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA
+FILES OR SOFTWARE.
+
+Except as contained in this notice, the name of a copyright holder shall
+not be used in advertising or otherwise to promote the sale, use or other
+dealings in these Data Files or Software without prior written
+authorization of the copyright holder.
+```
+
 ### Character tokenizer for the conversion model
 
 From ku-nlp/gpt2-small-japanese-char (https://huggingface.co/ku-nlp/gpt2-small-japanese-char) by Kyoto University Language Media Processing Lab, used under the Creative Commons Attribution-ShareAlike 4.0 International license (https://creativecommons.org/licenses/by-sa/4.0/). Included unmodified.
@@ -126,14 +203,63 @@ License: Apache License 2.0
 Copyright (c) FluidInference
 ```
 
+### fastcluster (included in FluidAudio)
+
+http://danifold.net/fastcluster.html  
+FluidAudio compiles fastcluster's C++ code (`FastClusterWrapper`) into its library.  
+License: BSD 2-clause
+
+```
+Copyright:
+  * Until package version 1.1.23: © 2011 Daniel Müllner <https://danifold.net>
+  * All changes from version 1.1.24 on: © Google Inc. <https://www.google.com>
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+  * Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+  * Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
 ### NemoTextProcessing (text-processing-rs)
 
 The `NemoTextProcessing` binary target is the prebuilt xcframework of
 [`text-processing-rs`](https://github.com/FluidInference/text-processing-rs)
-(v0.3.0), used by `NemoTextNormalizer` for byte-exact NeMo text normalization.
+(v0.3.4), used by `NemoTextNormalizer` for byte-exact NeMo text normalization.
 
 - **Source:** https://github.com/FluidInference/text-processing-rs
 - **License:** Apache License, Version 2.0
+
+NOTICE file of text-processing-rs, reproduced as required by section 4(d) of the Apache License 2.0:
+
+```
+text-processing-rs
+Copyright 2026 FluidInference
+
+This product is a Rust port of NVIDIA NeMo Text Processing
+(https://github.com/NVIDIA/NeMo-text-processing), which is licensed
+under the Apache License, Version 2.0.
+
+   Copyright (c) NVIDIA CORPORATION & AFFILIATES.
+   Licensed under the Apache License, Version 2.0.
+
+In addition, when built with the optional `fst-engine` feature, this
+product includes and redistributes artifacts derived from NVIDIA NeMo
+Text Processing (Apache-2.0, pinned commit
+1f1263579fe57ba7ed783cad3dddee710fcc5064):
+
+   * the compiled weighted-FST grammars under `grammars/` (exported from
+     NeMo's Pynini source), and
+   * the text-normalization test fixtures under `tests/fixtures/`
+     (copied from, or regenerated as the deterministic output of, NeMo's
+     `data_text_normalization` test cases).
+
+This product's binary distributions (e.g. the published xcframework) also
+statically link third-party libraries. See THIRD-PARTY-LICENSES.md for the
+full list and their licenses.
+```
 
 Built with the `fst-engine` feature, the xcframework includes and statically
 links the following third-party works. All are permissive (Apache-2.0 / MIT)
@@ -276,7 +402,7 @@ By Miwa-Keita, used under the Creative Commons Attribution-ShareAlike 4.0 Intern
 ### Cohere Transcribe 2.0 Nano, Core ML conversion (speech recognition model)
 
 https://huggingface.co/FluidInference/cohere-transcribe-2.0-nano-coreml  
-See the model card for the model's license and terms.
+Released by Cohere under the Apache License 2.0 (full text below); see the model card for details.
 
 ## Apache License 2.0
 

@@ -4,6 +4,11 @@ A Japanese kana keyboard for iPhone with fully on-device dictation.
 Tap the mic on the keyboard, speak, and the text lands in whatever app you are typing in.
 No audio or text ever leaves the phone.
 
+> **日本語：** kotodute は、端末内だけで音声入力ができる iPhone 向けのかなキーボードです。
+> キーボードのマイクを押して話すと、入力中のアプリに文字が入ります。
+> 音声も文字も端末の外には送られません。
+> 音声認識には Cohere Transcribe 2.0 Nano、かな漢字変換には azooKey の変換エンジンを使っています。
+
 ## Features
 
 - **On-device speech recognition**: Cohere Transcribe 2.0 Nano, run with Core ML through [FluidAudio](https://github.com/FluidInference/FluidAudio).
@@ -53,7 +58,7 @@ Keyboard extension ──hosts──▶ Transcription AU extension (out of proce
 ## Getting started
 
 1. Open `LocalVoiceKeyboard.xcodeproj`.
-2. Set your own development team and change the bundle identifiers and the App Group (`group.…`) in all three targets and in `Config/*.entitlements`.
+2. Set your own development team (the project's `DEVELOPMENT_TEAM` is the author's) and change the bundle identifiers and the App Group (`group.…`) in all three targets and in `Config/*.entitlements`.
 3. Build and run the `LocalVoiceKeyboard` scheme on a device.
 4. In the app, follow **Settings › Getting started**:
    - add the keyboard and turn on Full Access,
@@ -64,6 +69,11 @@ Keyboard extension ──hosts──▶ Transcription AU extension (out of proce
 The first dictation after an install or update waits about 20 seconds while Core ML compiles the model.
 Later ones start right away.
 
+### Sideloading with AltStore
+
+`scripts/build-ipa.sh` builds `build/ipa/kotodute.ipa` for sideloading with AltStore Classic.
+AltStore re-signs the app with the installing person's Apple ID.
+
 ## Models
 
 | Variant | Size | Notes |
@@ -72,7 +82,7 @@ Later ones start right away.
 | Nano high accuracy (FP16) | ~885 MB | Unquantized encoder. Slightly more accurate, with more memory use and a longer load. |
 
 The models are downloaded from [FluidInference/cohere-transcribe-2.0-nano-coreml](https://huggingface.co/FluidInference/cohere-transcribe-2.0-nano-coreml) on Hugging Face and checked against their SHA-256 hashes.
-See the model card for the model's license and terms.
+The model is released by Cohere under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0); see the model card for details.
 
 The kana-kanji conversion model, [zenz-v3.2-small](https://huggingface.co/Miwa-Keita/zenz-v3.2-small-gguf) by Miwa-Keita (Q5_K_M, about 74 MB), is downloaded from Hugging Face the same way.
 It is licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) and used unmodified.
