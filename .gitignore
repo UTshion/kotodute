@@ -4,3 +4,4 @@ build/
 Models/
 *.xcuserstate
 xcuserdata/
+scripts/install.sh
