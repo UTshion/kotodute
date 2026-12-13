@@ -30,7 +30,7 @@ struct HistoryView: View {
                     ContentUnavailableView(
                         search.isEmpty ? "履歴はまだありません" : "見つかりません",
                         systemImage: search.isEmpty ? "text.bubble" : "magnifyingglass",
-                        description: Text(search.isEmpty ? "キーボードで音声入力すると、ここに残ります。履歴はこの端末の中だけに保存されます。" : "「\(search)」を含む記録はありません。")
+                        description: Text(search.isEmpty ? InfoButton.oneSentencePerLine("キーボードで音声入力すると、ここに残ります。履歴はこの端末の中だけに保存されます。") : "「\(search)」を含む記録はありません。")
                     )
                     .listRowBackground(Color.clear)
                 }
@@ -91,6 +91,8 @@ struct HistoryView: View {
                     try? context.delete(model: TranscriptRecord.self)
                     SystemLog.notice("history", "履歴をすべて削除しました")
                 }
+            } message: {
+                Text("ダッシュボードの集計は残ります。")
             }
             .sensoryFeedback(.success, trigger: copiedID)
         }
@@ -119,9 +121,7 @@ struct TranscriptDetailView: View {
                         .foregroundStyle(.secondary)
                         .textSelection(.enabled)
                 } header: {
-                    Text("後処理の前")
-                } footer: {
-                    Text("フィラーの除去と置換辞書を適用する前の、モデルの出力です。")
+                    InfoHeader(title: "後処理の前", info: "フィラーの除去と置換辞書を適用する前の、モデルの出力です。")
                 }
             }
             Section("詳細") {

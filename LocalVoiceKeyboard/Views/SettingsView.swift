@@ -42,9 +42,7 @@ struct SettingsView: View {
             .pickerStyle(.segmented)
             .accessibilityIdentifier("languagePicker")
         } header: {
-            Text("認識する言語")
-        } footer: {
-            Text("自動判定は 14 言語から話した言語を選びます。4 秒以上話すと安定します。録音中のキーボードでも言語ボタンで切り替えられます。")
+            InfoHeader(title: "認識する言語", info: "自動判定は 14 言語から話した言語を選びます。4 秒以上話すと安定します。録音中のキーボードでも言語ボタンで切り替えられます。")
         }
     }
 
@@ -56,9 +54,7 @@ struct SettingsView: View {
                 ModelRow(variant: variant)
             }
         } header: {
-            Text("音声モデル")
-        } footer: {
-            Text("Cohere Transcribe 2.0 Nano（\(ModelCatalog.revision.prefix(8))）。取得したファイルはすべて SHA-256 で照合します。2 つの版はデコーダを共有するので、もう一方を取るときはエンコーダだけを取得します。")
+            InfoHeader(title: "音声モデル", info: "Cohere Transcribe 2.0 Nano（\(ModelCatalog.revision.prefix(8))）。取得したファイルはすべて SHA-256 で照合します。2 つの版はデコーダを共有するので、もう一方を取るときはエンコーダだけを取得します。")
         }
     }
 
@@ -75,9 +71,7 @@ struct SettingsView: View {
                 LabeledContent("置換辞書", value: "\(DictationSettings.replacements.filter(\.isEnabled).count) 件")
             }
         } header: {
-            Text("文章の整え方")
-        } footer: {
-            Text("モデルの clean モードが「えー」「あの」や言い直しを省きます。そのうえで、文頭や読点の前後に単独で残ったフィラーだけを取り除きます。「あの人」のような普通の言葉は残します。")
+            InfoHeader(title: "文章の整え方", info: "モデルの clean モードが「えー」「あの」や言い直しを省きます。そのうえで、文頭や読点の前後に単独で残ったフィラーだけを取り除きます。「あの人」のような普通の言葉は残します。")
         }
     }
 
@@ -94,9 +88,7 @@ struct SettingsView: View {
             }
             Toggle("話しながら途中結果を表示", isOn: $livePreview)
         } header: {
-            Text("録音")
-        } footer: {
-            Text("途中結果は録音中も認識を走らせるため、電池を少し多く使います。最終の文章は止めたあとに全体から作り直します。")
+            InfoHeader(title: "録音", info: "途中結果は録音中も認識を走らせるため、電池を少し多く使います。最終の文章は止めたあとに全体から作り直します。")
         }
     }
 
@@ -108,32 +100,30 @@ struct SettingsView: View {
             Toggle("入力中の文字に下線を表示", isOn: $markedText)
             Toggle("キーを押したときの触覚", isOn: $keyHaptics)
         } header: {
-            Text("キーボード")
-        } footer: {
-            Text("フリックのみをオンにすると、同じキーを続けて押しても文字が切り替わらず、同じ文字が続けて入ります。下線は純正と同じく「確定」で消えます。下線を嫌うアプリではオフにしてください。")
+            InfoHeader(title: "キーボード", info: "フリックのみをオンにすると、同じキーを続けて押しても文字が切り替わらず、同じ文字が続けて入ります。下線は純正と同じく「確定」で消えます。下線を嫌うアプリではオフにしてください。")
         }
     }
 
     // MARK: Setup
 
     private var setupSection: some View {
-        Section("はじめに") {
+        Section {
             SetupStep(number: 1, title: "キーボードを追加",
-                      detail: "設定 → 一般 → キーボード → キーボード → 新しいキーボードを追加 → 「音声入力」。")
+                      detail: "一般 → キーボード → 新しいキーボードを追加")
                 .accessibilityIdentifier("keyboardSetup")
             SetupStep(number: 2, title: "フルアクセスを許可",
-                      detail: "追加した「音声入力」を開き、フルアクセスをオンにします。マイクと、このアプリとの連携に使います。アップデートで外れたら、もう一度オンにします。")
+                      detail: "一般 → キーボード → 音声入力")
                 .accessibilityIdentifier("fullAccessHelp")
-            SetupStep(number: 3, title: "このアプリを一度開く",
-                      detail: "アプリは裏で待機し、キーボードの音声を文字にします。止まったときは、キーボードの「アプリを開く」から戻せます。")
-            SetupStep(number: 4, title: "キーのクリック音",
-                      detail: "設定 → サウンドと触覚 → キーボードのフィードバック で、サウンドをオンにするとキーを押したときに鳴ります。")
+            SetupStep(number: 3, title: "キーのクリック音（任意）",
+                      detail: "サウンドと触覚 → キーボードのフィードバック")
                 .accessibilityIdentifier("keyboardClickHelp")
             Button("設定アプリを開く", systemImage: "gear") {
                 if let url = URL(string: UIApplication.openSettingsURLString) {
                     UIApplication.shared.open(url)
                 }
             }
+        } header: {
+            InfoHeader(title: "はじめに", info: "フルアクセスはマイクと、キーボードの中での音声認識に使います。iOS のアップデートで外れたら、もう一度オンにしてください。音声はキーボードの中で文字にするので、アプリを開いておく必要はありません。")
         }
     }
 
@@ -151,12 +141,11 @@ struct SettingsView: View {
             } label: {
                 Label("ストレージ", systemImage: "internaldrive")
             }
-            Text("音声は端末の中だけで文字にします。認識に通信も API キーも使いません。通信はモデルの取得だけです。録音は認識が終わると消え、文章の履歴はこの端末にだけ残ります。")
-                .font(.footnote)
+            Label("すべて端末内で処理", systemImage: "lock.shield")
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("privacyNotice")
         } header: {
-            Text("サポートとプライバシー")
+            InfoHeader(title: "サポートとプライバシー", info: "音声は端末の中だけで文字にします。認識に通信も API キーも使いません。通信はモデルの取得だけです。録音は認識が終わると消え、文章の履歴はこの端末にだけ残ります。")
         }
     }
 }
@@ -167,7 +156,7 @@ private struct SetupStep: View {
     let detail: String
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .center, spacing: 12) {
             Text("\(number)")
                 .font(.footnote.weight(.bold))
                 .foregroundStyle(.white)
@@ -191,7 +180,7 @@ private struct ModelRow: View {
     var body: some View {
         let state = service.models.state(variant)
         let selected = service.currentModel == variant
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
@@ -241,10 +230,7 @@ private struct ModelRow: View {
                     }
                     Spacer()
                     Button(state == .missing ? "取得" : "再試行") {
-                        Task {
-                            await service.models.download(variant)
-                            service.modelDidChangeOnDisk()
-                        }
+                        Task { await service.models.download(variant) }
                     }
                     .buttonStyle(.glassProminent)
                     .disabled(service.models.isDownloading)
@@ -256,7 +242,6 @@ private struct ModelRow: View {
         .confirmationDialog("\(variant.title) を削除しますか？", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("削除", role: .destructive) {
                 service.models.delete(variant)
-                service.modelDidChangeOnDisk()
             }
         }
     }
@@ -280,9 +265,7 @@ struct ReplacementDictionaryView: View {
                 }
                 .disabled(from.trimmingCharacters(in: .whitespaces).isEmpty)
             } header: {
-                Text("新しい置換")
-            } footer: {
-                Text("認識結果の中の言葉を置き換えます。固有名詞や、よく間違える言葉に使います。英字は大文字と小文字を区別しません。")
+                InfoHeader(title: "新しい置換", info: "認識結果の中の言葉を置き換えます。固有名詞や、よく間違える言葉に使います。英字は大文字と小文字を区別しません。")
             }
             Section("登録済み") {
                 if rules.isEmpty {
@@ -321,8 +304,8 @@ struct StorageView: View {
                 }
                 LabeledContent("合計", value: ByteCountFormatter.string(fromByteCount: items.reduce(0) { $0 + $1.bytes }, countStyle: .file))
                     .fontWeight(.semibold)
-            } footer: {
-                Text("Core ML のキャッシュはモデルを一度コンパイルした結果で、次の起動を 20 秒から 0.2 秒に縮めます。使用中のものは消さず、古いものだけを 600 MB を超えたときに消します。")
+            } header: {
+                InfoHeader(title: "使用量", info: "Core ML のキャッシュはモデルを一度コンパイルした結果で、次の起動を 20 秒から 0.2 秒に縮めます。使用中のものは消さず、古いものだけを 600 MB を超えたときに消します。消去しても使用中のキャッシュは残るので、読み込みは遅くなりません。")
             }
             Section {
                 Button("古いキャッシュと一時ファイルを消去", systemImage: "trash", role: .destructive) {
@@ -332,8 +315,6 @@ struct StorageView: View {
                 if let message {
                     Text(message).font(.footnote).foregroundStyle(.secondary)
                 }
-            } footer: {
-                Text("使用中のキャッシュは残すので、読み込みは遅くなりません。")
             }
         }
         .navigationTitle("ストレージ")

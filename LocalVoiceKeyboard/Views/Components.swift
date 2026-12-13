@@ -1,12 +1,15 @@
 import SwiftUI
 
-/// Brand colors for the app UI.
+/// App colors. The system accent keeps the app consistent with iOS; status colors stay reserved
+/// for state (good, warning, bad).
 enum Palette {
-    static let accent = Color(red: 0.38, green: 0.36, blue: 0.98)
-    static let accentSoft = Color(red: 0.55, green: 0.52, blue: 1.0)
+    static let accent = Color.accentColor
+    /// Streaks and achievements: a reward color that is not a status color.
+    static let reward = Color.orange
 }
 
-/// A rounded Liquid Glass card used throughout the dashboard.
+/// A content card on the grouped background. Content uses solid materials; Liquid Glass is
+/// kept for controls and overlays.
 struct Card<Content: View>: View {
     var padding: CGFloat = 16
     @ViewBuilder var content: Content
@@ -16,72 +19,64 @@ struct Card<Content: View>: View {
             content
         }
         .padding(padding)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: .rect(cornerRadius: 24))
+        // Fills the row height in a grid so side-by-side cards line up.
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 22, style: .continuous))
     }
 }
 
-/// Small uppercase-style header above a card's content.
+/// Header above a card's content. Cards that open details show a chevron.
 struct CardHeader: View {
     let title: String
     var symbol: String?
+    var symbolColor: Color = Palette.accent
     var trailing: String?
+    var showsChevron = false
 
     var body: some View {
         HStack(spacing: 6) {
             if let symbol {
                 Image(systemName: symbol)
-                    .foregroundStyle(Palette.accent)
+                    .foregroundStyle(symbolColor)
             }
             Text(title)
                 .font(.subheadline.weight(.semibold))
-            Spacer()
+            Spacer(minLength: 4)
             if let trailing {
                 Text(trailing)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+            if showsChevron {
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
             }
         }
     }
 }
 
-/// A headline number with a label: the dashboard's primary unit.
-struct StatTile: View {
-    let title: String
+/// A headline number with its unit.
+struct BigNumber: View {
     let value: String
     var unit: String?
-    var caption: String?
-    let symbol: String
+    var size: Font = .system(.title, design: .rounded, weight: .bold)
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label(title, systemImage: symbol)
-                .font(.caption.weight(.medium))
-                .foregroundStyle(.secondary)
-                .labelStyle(.titleAndIcon)
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(value)
-                    .font(.system(.title, design: .rounded, weight: .bold))
-                    .contentTransition(.numericText())
-                    .minimumScaleFactor(0.6)
-                    .lineLimit(1)
-                if let unit {
-                    Text(unit)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
-            }
-            if let caption {
-                Text(caption)
-                    .font(.caption2)
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
+            Text(value)
+                .font(size)
+                .monospacedDigit()
+                .contentTransition(.numericText())
+                .minimumScaleFactor(0.6)
+                .lineLimit(1)
+            if let unit {
+                Text(unit)
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
-                    .lineLimit(2)
             }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: .rect(cornerRadius: 20))
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -134,40 +129,6 @@ struct StatusRow: View {
     }
 }
 
-/// Soft animated background behind the glass cards.
-struct AmbientBackground: View {
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        MeshGradient(
-            width: 3, height: 3,
-            points: [
-                [0, 0], [0.5, 0], [1, 0],
-                [0, 0.5], [0.6, 0.45], [1, 0.5],
-                [0, 1], [0.5, 1], [1, 1],
-            ],
-            colors: scheme == .dark ? darkColors : lightColors
-        )
-        .ignoresSafeArea()
-    }
-
-    private var lightColors: [Color] {
-        [
-            Color(red: 0.93, green: 0.93, blue: 1.0), Color(red: 0.96, green: 0.94, blue: 1.0), Color(red: 0.90, green: 0.95, blue: 1.0),
-            Color(red: 0.97, green: 0.96, blue: 1.0), Color(red: 0.88, green: 0.87, blue: 1.0), Color(red: 0.95, green: 0.97, blue: 1.0),
-            Color(red: 0.98, green: 0.97, blue: 0.99), Color(red: 0.94, green: 0.95, blue: 1.0), Color(red: 0.97, green: 0.98, blue: 1.0),
-        ]
-    }
-
-    private var darkColors: [Color] {
-        [
-            Color(red: 0.07, green: 0.06, blue: 0.16), Color(red: 0.05, green: 0.05, blue: 0.10), Color(red: 0.04, green: 0.07, blue: 0.14),
-            Color(red: 0.06, green: 0.05, blue: 0.12), Color(red: 0.14, green: 0.11, blue: 0.30), Color(red: 0.04, green: 0.05, blue: 0.10),
-            Color(red: 0.03, green: 0.03, blue: 0.06), Color(red: 0.06, green: 0.05, blue: 0.13), Color(red: 0.03, green: 0.04, blue: 0.08),
-        ]
-    }
-}
-
 extension Double {
     /// "1時間12分" / "4分" / "38秒".
     var durationText: String {
@@ -181,4 +142,102 @@ extension Double {
 extension Int {
     /// Grouped number, e.g. 12,345.
     var grouped: String { formatted(.number.grouping(.automatic)) }
+}
+
+/// An ⓘ button: explanations stay out of the way until asked for.
+struct InfoButton: View {
+    let text: String
+    @State private var isShown = false
+
+    var body: some View {
+        Button {
+            isShown = true
+        } label: {
+            Image(systemName: "info.circle")
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel("説明")
+        .popover(isPresented: $isShown) {
+            Text(Self.oneSentencePerLine(text))
+                .font(.callout)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding()
+                .frame(idealWidth: 320)
+                .presentationCompactAdaptation(.popover)
+        }
+    }
+}
+
+extension InfoButton {
+    /// Puts each sentence on its own line so an explanation reads as a short list.
+    static func oneSentencePerLine(_ text: String) -> String {
+        var result = ""
+        let characters = Array(text)
+        for (index, character) in characters.enumerated() {
+            result.append(character)
+            let next = index + 1 < characters.count ? characters[index + 1] : nil
+            // Break after a full stop, unless a closing bracket belongs to the same sentence.
+            if character == "。", let next, next != "\n", next != "」", next != "）" {
+                result.append("\n")
+            }
+        }
+        return result
+    }
+}
+
+/// A section header with an ⓘ next to the title.
+struct InfoHeader: View {
+    let title: String
+    let info: String
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(title)
+            InfoButton(text: info)
+                .textCase(nil)
+        }
+    }
+}
+
+/// A number that counts up to its value when it first appears and when it changes, so
+/// progress feels earned rather than just printed.
+struct CountingNumber: View {
+    let value: Double
+    let format: (Double) -> String
+    var unit: String?
+    var size: Font = .system(.title, design: .rounded, weight: .bold)
+    @State private var shown: Double = 0
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
+            CountingText(value: shown, format: format)
+                .font(size)
+                .monospacedDigit()
+                .minimumScaleFactor(0.6)
+                .lineLimit(1)
+            if let unit {
+                Text(unit)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .onAppear { withAnimation(.easeOut(duration: 0.9)) { shown = value } }
+        .onChange(of: value) { _, new in withAnimation(.easeOut(duration: 0.6)) { shown = new } }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(format(value))\(unit ?? "")")
+    }
+}
+
+private struct CountingText: View, Animatable {
+    var value: Double
+    let format: (Double) -> String
+
+    var animatableData: Double {
+        get { value }
+        set { value = newValue }
+    }
+
+    var body: some View {
+        Text(format(value))
+    }
 }
