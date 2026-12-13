@@ -101,6 +101,9 @@ It is not affiliated with or endorsed by any of the projects above.
 
 ## Licenses
 
+kotodute is released under the [MIT License](LICENSE).
+The models it downloads are not part of the repository and keep their own licenses (see [Models](#models)).
+
 The app bundles open-source software under the MIT, Apache 2.0, and BSD licenses, and data under CC BY-SA 4.0.
 Their notices are in [`LocalVoiceKeyboard/Licenses/THIRD_PARTY_NOTICES.md`](LocalVoiceKeyboard/Licenses/THIRD_PARTY_NOTICES.md), which the app also shows under **設定 › ライセンス**.
 
