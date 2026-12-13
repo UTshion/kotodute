@@ -53,6 +53,22 @@ struct KeyboardTheme {
         /// (measured on iPhone 16, iOS 26).
         static func make(for traits: UITraitCollection, width: CGFloat) -> Metrics {
             let landscape = traits.verticalSizeClass == .compact
+            // iPad (regular in both directions) has a wider, taller system keyboard.
+            if traits.userInterfaceIdiom == .pad {
+                return Metrics(
+                    sideInset: 6,
+                    topInset: 4,
+                    bottomInset: 4,
+                    horizontalGap: 8,
+                    verticalGap: 10,
+                    cornerRadius: 9,
+                    characterFont: .systemFont(ofSize: 26, weight: .regular),
+                    alphabetFont: .systemFont(ofSize: 20, weight: .regular),
+                    functionFont: .systemFont(ofSize: 18, weight: .regular),
+                    candidateBarHeight: 44,
+                    keyAreaHeight: 280
+                )
+            }
             return Metrics(
                 sideInset: landscape ? 4 : 4.7,
                 topInset: landscape ? 4 : 2,
