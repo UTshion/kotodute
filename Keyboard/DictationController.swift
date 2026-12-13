@@ -1,7 +1,8 @@
 import UIKit
 
 /// Keyboard-side dictation: records with `WebAudioCapture`, streams samples to the app group,
-/// asks the app to recognise them, and reports partial and final text.
+/// and has the Transcription Audio Unit extension (hosted out of process) recognise them while
+/// and after recording. The containing app plays no part, so it never has to be running.
 @MainActor
 final class DictationController {
     enum State: Equatable {
@@ -13,7 +14,8 @@ final class DictationController {
 
     enum Failure: Equatable {
         case fullAccessOff
-        case appNotRunning
+        /// The recognition extension could not be started or stopped answering for good.
+        case engineUnavailable
         case modelMissing
         case microphone(String)
         case tooShort
@@ -34,16 +36,19 @@ final class DictationController {
     }
 
     private let capture = WebAudioCapture()
+    private let engine = TranscriptionAUClient()
     private var writer: SharedAudioWriter?
     private var session: DictationChannel.Session?
     private var vad = VoiceActivityDetector(silenceSeconds: 2)
     private var discard = false
-    private var touchTimer: Timer?
     private var waitTask: Task<Void, Never>?
     private var observers: [DarwinObserver] = []
-    private var pongWaiters: [CheckedContinuation<Bool, Never>] = []
     private let maxSeconds: Double = 300
     private var capturedSamples = 0
+    /// Read once per recording instead of from the shared defaults for every audio chunk.
+    private var autoStop = true
+    /// A microphone that fails to start is retried once before the user hears about it.
+    private var retriedMicrophone = false
 
     var hasFullAccess: () -> Bool = { false }
 
@@ -52,7 +57,6 @@ final class DictationController {
         capture.onAudio = { [weak self] data, rms in self?.received(data, rms: rms) }
         capture.onEnded = { [weak self] reason in self?.captureEnded(reason) }
         observers = [
-            DarwinObserver(DictationChannel.Notification.pong) { [weak self] in self?.receivedPong() },
             DarwinObserver(DictationChannel.Notification.partial) { [weak self] in self?.readPartial() },
             DarwinObserver(DictationChannel.Notification.result) { [weak self] in self?.readResult() },
         ]
@@ -64,33 +68,29 @@ final class DictationController {
 
     var isBusy: Bool { state != .idle }
 
-    // MARK: App liveness
+    // MARK: Recognition extension
 
-    /// Pings the app; true if it answers within `timeout`.
-    func pingApp(timeout: Duration = .milliseconds(900)) async -> Bool {
-        await withCheckedContinuation { continuation in
-            pongWaiters.append(continuation)
-            DarwinNotifier.post(DictationChannel.Notification.ping)
-            Task { @MainActor in
-                try? await Task.sleep(for: timeout)
-                self.resolvePongWaiters(false)
-            }
-        }
+    /// Starts the extension and its model load while the keyboard is shown, so the first
+    /// dictation doesn't wait for it. Cheap when both are already up.
+    func warmUp() {
+        guard hasFullAccess() else { return }
+        Task { _ = await prepareEngine() }
     }
 
-    private func receivedPong() {
-        resolvePongWaiters(true)
-    }
-
-    private func resolvePongWaiters(_ value: Bool) {
-        let waiters = pongWaiters
-        pongWaiters.removeAll()
-        waiters.forEach { $0.resume(returning: value) }
+    /// Asks the extension to load the selected model; a second try starts a fresh process.
+    private func prepareEngine() async -> TranscriptionAUClient.Reply? {
+        if let reply = await engine.send(.load) { return reply }
+        return await engine.send(.load)
     }
 
     // MARK: Start / stop
 
     func start() {
+        retriedMicrophone = false
+        begin()
+    }
+
+    private func begin() {
         guard state == .idle else { return }
         guard hasFullAccess() else {
             onFailure(.fullAccessOff)
@@ -98,18 +98,17 @@ final class DictationController {
         }
         state = .connecting
         Task {
-            // The app must be running to recognise; check before opening the microphone.
-            guard await pingApp() else {
+            guard let reply = await prepareEngine() else {
                 state = .idle
-                SystemLog.notice("dictation", "アプリが応答しないため録音を始めませんでした")
-                onFailure(.appNotRunning)
+                onFailure(.engineUnavailable)
                 return
             }
-            if DictationChannel.readAppStatus()?.modelState == .missing {
+            if reply.modelState == .missing {
                 state = .idle
                 onFailure(.modelMissing)
                 return
             }
+            // Recording starts while a first-time load may still run; the extension catches up.
             guard state == .connecting else { return }
             beginSession()
         }
@@ -125,8 +124,9 @@ final class DictationController {
         capturedSamples = 0
         discard = false
         vad = VoiceActivityDetector(silenceSeconds: DictationSettings.autoStopSilence)
+        autoStop = DictationSettings.autoStop
         DictationChannel.writeSession(session)
-        DarwinNotifier.post(DictationChannel.Notification.session)
+        Task { _ = await engine.send(.begin, session: session) }
         capture.start()
     }
 
@@ -155,13 +155,15 @@ final class DictationController {
         case .waiting:
             waitTask?.cancel()
             waitTask = nil
+            if let session { cancelInEngine(session.id) }
+            session = nil
             state = .idle
         case .idle:
             break
         }
     }
 
-    /// Called when the keyboard disappears: a recording is handed to the app so it isn't lost.
+    /// Called when the keyboard disappears: a recording is finished so it isn't lost.
     func finishIfNeeded() {
         if state == .recording || state == .connecting {
             stop()
@@ -172,16 +174,6 @@ final class DictationController {
 
     private func captureStarted() {
         state = .recording
-        touchTimer?.invalidate()
-        // Keeps `updatedAt` fresh so the app can tell a live session from an abandoned one.
-        touchTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, var session = self.session, session.phase == .recording else { return }
-                session.updatedAt = Date()
-                self.session = session
-                DictationChannel.writeSession(session)
-            }
-        }
         SystemLog.info("dictation", "録音を開始しました")
     }
 
@@ -192,7 +184,7 @@ final class DictationController {
         capturedSamples += samples.count
         onLevel(rms)
         let duration = Double(samples.count) / Double(DictationChannel.sampleRate)
-        if DictationSettings.autoStop {
+        if autoStop {
             switch vad.process(rms: rms, duration: duration) {
             case .endOfSpeech:
                 SystemLog.info("dictation", "話し終わりを検出して自動で停止しました")
@@ -213,8 +205,6 @@ final class DictationController {
     }
 
     private func captureEnded(_ reason: String) {
-        touchTimer?.invalidate()
-        touchTimer = nil
         writer?.close()
         writer = nil
         guard var session else {
@@ -226,13 +216,28 @@ final class DictationController {
             cancelSession()
             return
         }
-        guard reason == "stopped" else {
-            cancelSession()
-            SystemLog.error("dictation", "録音が中断されました: \(reason)")
-            onFailure(.microphone(reason))
-            return
+        let hasSpeech = capturedSamples >= DictationChannel.sampleRate * 3 / 10
+        if reason != "stopped" {
+            if hasSpeech {
+                // What was said before the interruption is still worth recognising.
+                SystemLog.notice("dictation", "録音が中断されたため、それまでの音声を認識します: \(reason)")
+            } else if !retriedMicrophone, !Self.isPermissionFailure(reason) {
+                retriedMicrophone = true
+                cancelSession()
+                SystemLog.notice("dictation", "録音を開始できなかったため、もう一度試します: \(reason)")
+                Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: .milliseconds(300))
+                    self?.begin()
+                }
+                return
+            } else {
+                cancelSession()
+                SystemLog.error("dictation", "録音が中断されました: \(reason)")
+                onFailure(.microphone(reason))
+                return
+            }
         }
-        guard capturedSamples >= DictationChannel.sampleRate * 3 / 10 else {
+        guard hasSpeech else {
             cancelSession()
             onFailure(.tooShort)
             return
@@ -241,10 +246,13 @@ final class DictationController {
         session.updatedAt = Date()
         self.session = session
         DictationChannel.writeSession(session)
-        DarwinNotifier.post(DictationChannel.Notification.session)
         state = .waiting(sessionID: session.id)
         SystemLog.info("dictation", String(format: "録音を終了しました（%.1f 秒）", Double(capturedSamples) / Double(DictationChannel.sampleRate)))
-        waitForResult(session.id)
+        waitForResult(session)
+    }
+
+    static func isPermissionFailure(_ reason: String) -> Bool {
+        reason.contains("NotAllowed") || reason.contains("Permission") || reason.contains("Overconstrained")
     }
 
     private func cancelSession() {
@@ -252,34 +260,54 @@ final class DictationController {
             session.phase = .cancelled
             session.updatedAt = Date()
             DictationChannel.writeSession(session)
-            DictationChannel.deleteAudio(session.id)
-            DarwinNotifier.post(DictationChannel.Notification.session)
+            cancelInEngine(session.id)
         }
         session = nil
         state = .idle
     }
 
+    private func cancelInEngine(_ id: String) {
+        DictationChannel.deleteAudio(id)
+        Task { _ = await engine.send(.cancel, [TranscriptionAUContract.Key.sessionID: id]) }
+    }
+
     // MARK: Results
 
-    private func waitForResult(_ id: String) {
+    /// Asks the extension for the final text and waits for it. If the extension stops
+    /// answering, a fresh one recognises the saved recording again from the shared file, so a
+    /// crash costs a few seconds instead of what was said.
+    private func waitForResult(_ session: DictationChannel.Session) {
         waitTask?.cancel()
+        let id = session.id
         waitTask = Task { [weak self] in
+            guard let self else { return }
+            var restarts = 0
+            if await self.engine.send(.finish, session: session) == nil {
+                restarts += 1
+                SystemLog.notice("dictation", "音声認識 AU を起動し直して認識します")
+                _ = await self.engine.send(.finish, session: session)
+            }
             let started = Date()
-            var lastPing = Date()
+            var lastCheck = Date()
             while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(500))
-                guard let self, !Task.isCancelled, self.state == .waiting(sessionID: id) else { return }
+                try? await Task.sleep(for: .milliseconds(300))
+                guard !Task.isCancelled, self.state == .waiting(sessionID: id) else { return }
                 if self.readResult() { return }
-                // Long recordings take a while; keep waiting as long as the app answers.
-                if Date().timeIntervalSince(lastPing) > 5 {
-                    lastPing = Date()
-                    if await !self.pingApp(timeout: .seconds(2)) {
-                        SystemLog.error("dictation", "認識の待機中にアプリが応答しなくなりました")
-                        self.state = .idle
-                        self.onFailure(.appNotRunning)
-                        return
+                if Date().timeIntervalSince(lastCheck) > 3 {
+                    lastCheck = Date()
+                    if await self.engine.send(.status) == nil {
+                        guard restarts < Self.allowedRestarts else {
+                            SystemLog.error("dictation", "音声認識 AU が応答しなくなりました")
+                            self.state = .idle
+                            self.onFailure(.engineUnavailable)
+                            return
+                        }
+                        restarts += 1
+                        SystemLog.notice("dictation", "音声認識 AU が止まったため、起動し直して認識します（\(restarts)/\(Self.allowedRestarts)）")
+                        _ = await self.engine.send(.finish, session: session)
                     }
                 }
+                // Generous: a first load after an install compiles the model (20–35 s).
                 if Date().timeIntervalSince(started) > 180 {
                     SystemLog.error("dictation", "認識結果が 180 秒以内に届きませんでした")
                     self.state = .idle
@@ -289,6 +317,8 @@ final class DictationController {
             }
         }
     }
+
+    private static let allowedRestarts = 2
 
     private func readPartial() {
         guard state == .recording || state == .connecting || isWaiting,
@@ -310,7 +340,7 @@ final class DictationController {
         session = nil
         state = .idle
         if let error = result.error {
-            onFailure(error.contains("短すぎ") ? .tooShort : (error.contains("モデル") ? .modelMissing : .recognition(error)))
+            onFailure(error.contains("短すぎ") ? .tooShort : (error.contains("モデルがありません") ? .modelMissing : .recognition(error)))
         } else {
             onResult(result.text, id)
         }

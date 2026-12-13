@@ -10,7 +10,6 @@ import WebKit
 final class WebAudioCapture: NSObject {
     static let sampleRate: Double = 16_000
 
-    var onReady: (() -> Void)?
     var onStarted: (() -> Void)?
     var onAudio: ((Data, Float) -> Void)?
     var onEnded: ((String) -> Void)?
@@ -22,10 +21,6 @@ final class WebAudioCapture: NSObject {
     private weak var hostView: UIView?
     private var heartbeat: Timer?
     private var stopTask: Task<Void, Never>?
-
-    override init() {
-        super.init()
-    }
 
     /// The web view must live in the keyboard's view hierarchy for WebKit to capture.
     func attach(to view: UIView) {
@@ -66,7 +61,7 @@ final class WebAudioCapture: NSObject {
         startWhenReady = false
         isCapturing = true
         heartbeat = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.webView?.evaluateJavaScript("captureHeartbeat()") }
+            Task { @MainActor in _ = try? await self?.webView?.evaluateJavaScript("captureHeartbeat(); 0") }
         }
         Task { [weak self] in
             do {
@@ -106,7 +101,6 @@ final class WebAudioCapture: NSObject {
         switch type {
         case "ready":
             isReady = true
-            onReady?()
             if startWhenReady {
                 start()
             }

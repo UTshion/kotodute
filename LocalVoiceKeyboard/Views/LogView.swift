@@ -6,6 +6,8 @@ struct LogView: View {
     @State private var minimumLevel: SystemLog.Level = .info
     @State private var source: SystemLog.Source?
     @State private var confirmClear = false
+    @State private var exportText = ""
+    @State private var revision: [Int] = []
 
     private var filtered: [SystemLog.Entry] {
         entries.filter { $0.level >= minimumLevel && (source == nil || $0.source == source) }
@@ -24,6 +26,7 @@ struct LogView: View {
                     Text("すべて").tag(SystemLog.Source?.none)
                     Text("アプリ").tag(SystemLog.Source?.some(.app))
                     Text("キーボード").tag(SystemLog.Source?.some(.keyboard))
+                    Text("AU").tag(SystemLog.Source?.some(.audioUnit))
                 }
             }
             Section("\(filtered.count) 件") {
@@ -40,7 +43,7 @@ struct LogView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                ShareLink(item: SystemLog.exportText(entries), preview: SharePreview("システムログ")) {
+                ShareLink(item: exportText, preview: SharePreview("システムログ")) {
                     Label("書き出す", systemImage: "square.and.arrow.up")
                 }
                 Button("消去", systemImage: "trash", role: .destructive) { confirmClear = true }
@@ -49,12 +52,12 @@ struct LogView: View {
         .confirmationDialog("ログを消去しますか？", isPresented: $confirmClear, titleVisibility: .visible) {
             Button("消去", role: .destructive) {
                 SystemLog.clear()
-                reload()
+                reload(force: true)
             }
         }
-        .refreshable { reload() }
+        .refreshable { reload(force: true) }
         .task {
-            // Keeps the list live while it is open.
+            // Keeps the list live while it is open; the files are only parsed when they changed.
             while !Task.isCancelled {
                 reload()
                 try? await Task.sleep(for: .seconds(2))
@@ -62,8 +65,12 @@ struct LogView: View {
         }
     }
 
-    private func reload() {
+    private func reload(force: Bool = false) {
+        let current = SystemLog.revision()
+        guard force || current != revision else { return }
+        revision = current
         entries = SystemLog.entries()
+        exportText = SystemLog.exportText(entries)
     }
 }
 
@@ -78,7 +85,7 @@ private struct LogRow: View {
                 Text(entry.level.rawValue.uppercased())
                     .font(.caption2.monospaced().weight(.bold))
                     .foregroundStyle(color)
-                Text("\(entry.source == .app ? "アプリ" : "キーボード") / \(entry.category)")
+                Text("\(entry.source == .app ? "アプリ" : entry.source == .keyboard ? "キーボード" : "AU") / \(entry.category)")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                 Spacer()

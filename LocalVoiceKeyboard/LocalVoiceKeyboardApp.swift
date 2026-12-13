@@ -9,11 +9,11 @@ struct LocalVoiceKeyboardApp: App {
     init() {
         SystemLog.source = .app
         do {
-            container = try ModelContainer(for: TranscriptRecord.self)
+            container = try ModelContainer(for: TranscriptRecord.self, UsageDay.self)
         } catch {
             SystemLog.fault("history", "履歴データベースを開けません: \(SystemLog.describe(error))")
             container = try! ModelContainer(
-                for: TranscriptRecord.self,
+                for: TranscriptRecord.self, UsageDay.self,
                 configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         }
     }
@@ -25,6 +25,9 @@ struct LocalVoiceKeyboardApp: App {
                 .task { service.start(container: container) }
                 .onOpenURL { url in
                     SystemLog.info("app", "キーボードから開かれました（\(url.host() ?? "")）")
+                    if url.host() == AppGroup.downloadModelURL.host() {
+                        service.requestModelDownload()
+                    }
                 }
         }
         .modelContainer(container)

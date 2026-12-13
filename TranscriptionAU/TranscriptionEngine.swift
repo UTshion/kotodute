@@ -3,20 +3,18 @@ import Foundation
 
 /// Owns the Cohere Transcribe 2.0 Nano weights and runs recognition off the main actor.
 ///
-/// The keyboard extension is killed while loading this model, so only the containing app
-/// loads it. Loading is coalesced into one task so a preload and a request never load twice.
+/// The keyboard extension is killed while loading this model, so it runs in the Audio Unit
+/// extension the keyboard hosts. Loading is coalesced into one task so a preload and a request
+/// never load twice.
 actor TranscriptionEngine {
-    struct Output: Sendable {
-        let text: String
-        let seconds: Double
-    }
-
     private let pipeline = CoherePipeline()
     private var models: CoherePipeline.LoadedModels?
     private var loadedVariant: ModelVariant?
     private var loading: (variant: ModelVariant, task: Task<CoherePipeline.LoadedModels, Error>)?
 
     var isLoaded: Bool { models != nil }
+
+    func isLoaded(_ variant: ModelVariant) -> Bool { models != nil && loadedVariant == variant }
 
     /// Loads the variant, reusing loaded or in-flight weights.
     @discardableResult
@@ -64,8 +62,7 @@ actor TranscriptionEngine {
         variant: ModelVariant,
         language: DictationLanguage,
         clean: Bool
-    ) async throws -> Output {
-        let started = Date()
+    ) async throws -> String {
         let loaded = try await load(variant)
         let result = try await pipeline.transcribeLong(
             audio: audio,
@@ -78,10 +75,7 @@ actor TranscriptionEngine {
         if result.cappedWindows > 0 {
             SystemLog.notice("engine", "トークン上限に達した区間が \(result.cappedWindows) 個ありました")
         }
-        return Output(
-            text: result.text.trimmingCharacters(in: .whitespacesAndNewlines),
-            seconds: Date().timeIntervalSince(started)
-        )
+        return result.text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 

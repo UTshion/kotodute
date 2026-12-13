@@ -159,8 +159,8 @@ final class KeyboardUITests: XCTestCase {
     }
 
     func testNotesVoiceInsertsJapanese() {
-        // Load the model in the foreground first, as it is when the app stays resident.
-        _ = launchWithKeyboard(waitForModel: true)
+        // The point of recognising in the keyboard's Audio Unit: the app is not running at all.
+        XCUIApplication().terminate()
         let notes = XCUIApplication(bundleIdentifier: "com.apple.mobilenotes")
         notes.launch()
         let create = notes.buttons["新規メモ"]
@@ -285,9 +285,9 @@ final class KeyboardUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
         if waitForModel {
-            // Everyday use has the model resident; wait for the preload like a warm app.
+            // The model must be on the device; the keyboard's extension loads it itself.
             let activity = app.descendants(matching: .any)["serviceActivity"]
-            let ready = NSPredicate(format: "label CONTAINS %@", "待機中")
+            let ready = NSPredicate(format: "label CONTAINS %@", "使えます")
             XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: ready, evaluatedWith: activity)], timeout: 90), .completed)
         }
         let field = app.textViews["dictationField"]

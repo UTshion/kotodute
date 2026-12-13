@@ -34,7 +34,7 @@ nonisolated enum SystemLog {
     }
 
     enum Source: String, Codable, Sendable {
-        case app, keyboard
+        case app, keyboard, audioUnit
     }
 
     struct Entry: Codable, Identifiable, Sendable, Hashable {
@@ -103,6 +103,16 @@ nonisolated enum SystemLog {
             }
         }
         return Array(result.reversed().prefix(limit))
+    }
+
+    /// Changes whenever either log file is written; lets a viewer skip re-reading an unchanged log.
+    static func revision() -> [Int] {
+        [rotatedURL, fileURL].compactMap { $0 }.flatMap { url -> [Int] in
+            let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+            let size = attributes?[.size] as? Int ?? -1
+            let modified = (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? -1
+            return [size, Int(modified * 1000)]
+        }
     }
 
     static func clear() {

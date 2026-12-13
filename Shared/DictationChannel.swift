@@ -1,14 +1,14 @@
 import Foundation
 
-/// File and notification protocol between the keyboard (recorder) and the app (recognizer).
+/// File and notification protocol between the keyboard (recorder) and the Transcription Audio
+/// Unit extension it hosts (recognizer).
 ///
 /// The keyboard extension cannot load the model (it is killed over its memory limit), so:
-/// 1. The keyboard creates a session with a fresh ID and appends 16 kHz mono Float32
-///    samples to `Dictation/<id>.f32` while recording.
-/// 2. The app, kept running in the background, transcribes partial audio while the
-///    session is `recording`, and the whole recording once it is `finished`.
-/// 3. The app writes `Dictation/result-<id>.json`; the keyboard inserts and deletes it.
-/// Darwin notifications wake the other side immediately; polling is only a fallback.
+/// 1. The keyboard creates a session with a fresh ID, appends 16 kHz mono Float32 samples to
+///    `Dictation/<id>.f32` while recording, and tells the extension (`TranscriptionAUContract`).
+/// 2. The extension transcribes partial audio while recording, and the rest once it finished.
+/// 3. The extension writes `Dictation/result-<id>.json`; the keyboard inserts and deletes it.
+/// Darwin notifications wake the keyboard immediately; polling is only a fallback.
 nonisolated enum DictationChannel {
     static let sampleRate = 16_000
 
@@ -39,19 +39,6 @@ nonisolated enum DictationChannel {
         var createdAt: Date
     }
 
-    enum ModelState: String, Codable, Sendable {
-        case missing, loading, ready, failed
-    }
-
-    /// Written by the app whenever its state changes and in reply to a ping.
-    struct AppStatus: Codable, Sendable {
-        var updatedAt: Date
-        var modelState: ModelState
-        var model: ModelVariant
-        var keepAliveActive: Bool
-        var detail: String?
-    }
-
     /// Written by the keyboard so the app's dashboard can show the keyboard's state.
     struct KeyboardStatus: Codable, Sendable {
         var updatedAt: Date
@@ -59,9 +46,6 @@ nonisolated enum DictationChannel {
     }
 
     enum Notification {
-        static let session = "shion.localvoicekeyboard.session"
-        static let ping = "shion.localvoicekeyboard.ping"
-        static let pong = "shion.localvoicekeyboard.pong"
         static let partial = "shion.localvoicekeyboard.partial"
         static let result = "shion.localvoicekeyboard.result"
     }
@@ -70,7 +54,6 @@ nonisolated enum DictationChannel {
 
     static var directory: URL? { AppGroup.url("Dictation", isDirectory: true) }
     static var sessionURL: URL? { directory?.appendingPathComponent("session.json") }
-    static var statusURL: URL? { directory?.appendingPathComponent("app-status.json") }
     static var keyboardStatusURL: URL? { directory?.appendingPathComponent("keyboard-status.json") }
     static func audioURL(_ id: String) -> URL? { directory?.appendingPathComponent("\(id).f32") }
     static func partialURL(_ id: String) -> URL? { directory?.appendingPathComponent("partial-\(id).json") }
@@ -83,18 +66,9 @@ nonisolated enum DictationChannel {
 
     // MARK: Audio
 
-    static func readAudio(_ id: String) -> [Float] {
-        guard let url = audioURL(id), let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return [] }
-        let count = data.count / MemoryLayout<Float>.size
-        var samples = [Float](repeating: 0, count: count)
-        _ = samples.withUnsafeMutableBytes { data.copyBytes(to: $0, count: count * MemoryLayout<Float>.size) }
-        return samples
-    }
-
-    static func audioSampleCount(_ id: String) -> Int {
-        guard let url = audioURL(id),
-              let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int else { return 0 }
-        return size / MemoryLayout<Float>.size
+    static func audioExists(_ id: String) -> Bool {
+        guard let url = audioURL(id) else { return false }
+        return FileManager.default.fileExists(atPath: url.path)
     }
 
     static func deleteAudio(_ id: String) { remove(audioURL(id)) }
@@ -112,7 +86,7 @@ nonisolated enum DictationChannel {
     static func readResult(_ id: String) -> Result? { read(Result.self, from: resultURL(id)) }
     static func deleteResult(_ id: String) { remove(resultURL(id)) }
 
-    /// Results the keyboard never picked up (it was dismissed while the app was working).
+    /// Results the keyboard never picked up (it was dismissed while recognition was running).
     static func unclaimedResults(maxAge: TimeInterval) -> [Result] {
         guard let directory,
               let names = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { return [] }
@@ -139,8 +113,6 @@ nonisolated enum DictationChannel {
 
     // MARK: Status
 
-    static func writeAppStatus(_ status: AppStatus) { write(status, to: statusURL) }
-    static func readAppStatus() -> AppStatus? { read(AppStatus.self, from: statusURL) }
     static func writeKeyboardStatus(_ status: KeyboardStatus) { write(status, to: keyboardStatusURL) }
     static func readKeyboardStatus() -> KeyboardStatus? { read(KeyboardStatus.self, from: keyboardStatusURL) }
 
@@ -195,6 +167,45 @@ nonisolated final class SharedAudioWriter {
     func close() {
         try? handle?.synchronize()
         try? handle?.close()
+    }
+}
+
+/// Reads the samples appended to a session's audio file since the previous read, so the app
+/// never re-reads a growing recording from the start.
+nonisolated final class SharedAudioReader {
+    private let url: URL?
+    private var handle: FileHandle?
+    private var offset: UInt64 = 0
+
+    init(sessionID: String) {
+        url = DictationChannel.audioURL(sessionID)
+    }
+
+    deinit {
+        try? handle?.close()
+    }
+
+    func readNew() -> [Float] {
+        if handle == nil, let url {
+            handle = try? FileHandle(forReadingFrom: url)
+        }
+        guard let handle, let end = try? handle.seekToEnd() else { return [] }
+        // Only whole samples: the writer may be in the middle of appending one.
+        let size = MemoryLayout<Float>.size
+        let available = Int(end - offset) / size * size
+        guard available > 0 else { return [] }
+        do {
+            try handle.seek(toOffset: offset)
+            guard let data = try handle.read(upToCount: available), data.count >= size else { return [] }
+            let count = data.count / size
+            offset += UInt64(count * size)
+            return [Float](unsafeUninitializedCapacity: count) { buffer, initialized in
+                _ = data.copyBytes(to: buffer)
+                initialized = count
+            }
+        } catch {
+            return []
+        }
     }
 }
 

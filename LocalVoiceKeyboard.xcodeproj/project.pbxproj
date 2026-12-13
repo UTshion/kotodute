@@ -9,6 +9,8 @@
 /* Begin PBXBuildFile section */
 		E10000000000000000000011 /* Keyboard.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E10000000000000000000005 /* Keyboard.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E10000000000000000000040 /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = E10000000000000000000041 /* FluidAudio */; };
+		E10000000000000000000052 /* TranscriptionAU.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E10000000000000000000051 /* TranscriptionAU.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E10000000000000000000060 /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = E1000000000000000000005F /* FluidAudio */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -26,6 +28,13 @@
 			remoteGlobalIDString = E10000000000000000000002;
 			remoteInfo = LocalVoiceKeyboard;
 		};
+		E1000000000000000000005E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E10000000000000000000050;
+			remoteInfo = TranscriptionAU;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -36,6 +45,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				E10000000000000000000011 /* Keyboard.appex in Embed Foundation Extensions */,
+				E10000000000000000000052 /* TranscriptionAU.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -46,6 +56,7 @@
 		E10000000000000000000004 /* LocalVoiceKeyboard.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LocalVoiceKeyboard.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E10000000000000000000005 /* Keyboard.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Keyboard.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		E10000000000000000000030 /* LocalVoiceKeyboardUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LocalVoiceKeyboardUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		E10000000000000000000051 /* TranscriptionAU.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TranscriptionAU.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -63,6 +74,21 @@
 			);
 			target = E10000000000000000000002 /* LocalVoiceKeyboard */;
 		};
+		E1000000000000000000005B /* Exceptions for "TranscriptionAU" folder in "TranscriptionAU" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = E10000000000000000000050 /* TranscriptionAU */;
+		};
+		E1000000000000000000005C /* Exceptions for "LocalVoiceKeyboard" folder in "TranscriptionAU" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Engine/ModelCatalog.swift,
+				Engine/TextPostProcessor.swift,
+			);
+			target = E10000000000000000000050 /* TranscriptionAU */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -70,6 +96,7 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				E1000000000000000000005A /* Exceptions for "LocalVoiceKeyboard" folder in "LocalVoiceKeyboard" target */,
+				E1000000000000000000005C /* Exceptions for "LocalVoiceKeyboard" folder in "TranscriptionAU" target */,
 			);
 			path = LocalVoiceKeyboard;
 			sourceTree = "<group>";
@@ -90,6 +117,14 @@
 		E10000000000000000000031 /* LocalVoiceKeyboardUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = LocalVoiceKeyboardUITests;
+			sourceTree = "<group>";
+		};
+		E10000000000000000000059 /* TranscriptionAU */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				E1000000000000000000005B /* Exceptions for "TranscriptionAU" folder in "TranscriptionAU" target */,
+			);
+			path = TranscriptionAU;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -117,6 +152,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E10000000000000000000054 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E10000000000000000000060 /* FluidAudio in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -126,6 +169,7 @@
 				E10000000000000000000006 /* LocalVoiceKeyboard */,
 				E10000000000000000000007 /* Keyboard */,
 				E1000000000000000000001E /* Shared */,
+				E10000000000000000000059 /* TranscriptionAU */,
 				E10000000000000000000031 /* LocalVoiceKeyboardUITests */,
 				E10000000000000000000009 /* Products */,
 			);
@@ -137,6 +181,7 @@
 				E10000000000000000000004 /* LocalVoiceKeyboard.app */,
 				E10000000000000000000005 /* Keyboard.appex */,
 				E10000000000000000000030 /* LocalVoiceKeyboardUITests.xctest */,
+				E10000000000000000000051 /* TranscriptionAU.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -157,6 +202,7 @@
 			);
 			dependencies = (
 				E10000000000000000000012 /* PBXTargetDependency */,
+				E1000000000000000000005D /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				E10000000000000000000006 /* LocalVoiceKeyboard */,
@@ -214,6 +260,30 @@
 			productReference = E10000000000000000000030 /* LocalVoiceKeyboardUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		E10000000000000000000050 /* TranscriptionAU */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E10000000000000000000056 /* Build configuration list for PBXNativeTarget "TranscriptionAU" */;
+			buildPhases = (
+				E10000000000000000000053 /* Sources */,
+				E10000000000000000000054 /* Frameworks */,
+				E10000000000000000000055 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				E1000000000000000000001E /* Shared */,
+				E10000000000000000000059 /* TranscriptionAU */,
+			);
+			name = TranscriptionAU;
+			packageProductDependencies = (
+				E1000000000000000000005F /* FluidAudio */,
+			);
+			productName = TranscriptionAU;
+			productReference = E10000000000000000000051 /* TranscriptionAU.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -227,6 +297,9 @@
 						CreatedOnToolsVersion = 27.2;
 					};
 					E10000000000000000000003 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					E10000000000000000000050 = {
 						CreatedOnToolsVersion = 27.2;
 					};
 				};
@@ -252,6 +325,7 @@
 				E10000000000000000000002 /* LocalVoiceKeyboard */,
 				E10000000000000000000003 /* Keyboard */,
 				E10000000000000000000032 /* LocalVoiceKeyboardUITests */,
+				E10000000000000000000050 /* TranscriptionAU */,
 			);
 		};
 /* End PBXProject section */
@@ -272,6 +346,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		E10000000000000000000035 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E10000000000000000000055 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -302,6 +383,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E10000000000000000000053 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -314,6 +402,11 @@
 			isa = PBXTargetDependency;
 			target = E10000000000000000000002 /* LocalVoiceKeyboard */;
 			targetProxy = E10000000000000000000037 /* PBXContainerItemProxy */;
+		};
+		E1000000000000000000005D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E10000000000000000000050 /* TranscriptionAU */;
+			targetProxy = E1000000000000000000005E /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -332,7 +425,6 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "音声入力";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "音声入力キーボードが、話した内容をこの端末の中だけで文字にするためにマイクを使います。音声は端末の外へ送りません。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UIBackgroundModes = audio;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
@@ -366,7 +458,6 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "音声入力";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "音声入力キーボードが、話した内容をこの端末の中だけで文字にするためにマイクを使います。音声は端末の外へ送りません。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
-				INFOPLIST_KEY_UIBackgroundModes = audio;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
@@ -587,6 +678,66 @@
 			};
 			name = Release;
 		};
+		E10000000000000000000057 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/TranscriptionAU.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = J3BLP3AJRQ;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TranscriptionAU/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "音声認識";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "shion.localvoicekeyboard.transcription-au";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		E10000000000000000000058 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/TranscriptionAU.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = J3BLP3AJRQ;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = TranscriptionAU/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "音声認識";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "shion.localvoicekeyboard.transcription-au";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -626,6 +777,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		E10000000000000000000056 /* Build configuration list for PBXNativeTarget "TranscriptionAU" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E10000000000000000000057 /* Debug */,
+				E10000000000000000000058 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -641,6 +801,11 @@
 
 /* Begin XCSwiftPackageProductDependency section */
 		E10000000000000000000041 /* FluidAudio */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E10000000000000000000023 /* XCRemoteSwiftPackageReference "FluidAudio" */;
+			productName = FluidAudio;
+		};
+		E1000000000000000000005F /* FluidAudio */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = E10000000000000000000023 /* XCRemoteSwiftPackageReference "FluidAudio" */;
 			productName = FluidAudio;

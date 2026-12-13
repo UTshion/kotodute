@@ -8,6 +8,9 @@ nonisolated enum AppGroup {
     /// URL scheme the keyboard uses to bring the containing app to the foreground.
     static let openAppURL = URL(string: "localvoicekeyboard://open")!
 
+    /// Opened by the keyboard when no model is installed: the app downloads the selected one.
+    static let downloadModelURL = URL(string: "localvoicekeyboard://download")!
+
     static var container: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: identifier)
     }

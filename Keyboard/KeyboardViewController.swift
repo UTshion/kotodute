@@ -120,6 +120,11 @@ final class KeyboardViewController: UIInputViewController {
         showIdleBar()
     }
 
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        dictation.warmUp()
+    }
+
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         commitComposing()
@@ -134,7 +139,6 @@ final class KeyboardViewController: UIInputViewController {
         barHeightConstraint?.constant = metrics.candidateBarHeight
     }
 
-
     private var metrics: KeyboardTheme.Metrics {
         KeyboardTheme.Metrics.make(for: traitCollection, width: view.bounds.width)
     }
@@ -143,23 +147,30 @@ final class KeyboardViewController: UIInputViewController {
         metrics.candidateBarHeight + metrics.keyAreaHeight
     }
 
+    private var appliedAppearance: UIKeyboardAppearance?
+
     private func applyTheme() {
-        let theme = KeyboardTheme(traitCollection, appearance: textDocumentProxy.keyboardAppearance)
-        keyboardView.keyboardAppearance = textDocumentProxy.keyboardAppearance ?? .default
+        let appearance = textDocumentProxy.keyboardAppearance ?? .default
+        appliedAppearance = appearance
+        let theme = KeyboardTheme(traitCollection, appearance: appearance)
+        keyboardView.keyboardAppearance = appearance
         candidateBar.apply(theme: theme)
         recordingPanel.apply(theme: theme)
     }
 
-    // MARK: Host text changes
-
-    override func textWillChange(_ textInput: UITextInput?) {
-        super.textWillChange(textInput)
+    /// Text changes arrive for every edit; only a new keyboard appearance needs restyling
+    /// (applying the theme rebuilds the candidate bar).
+    private func applyThemeIfAppearanceChanged() {
+        guard (textDocumentProxy.keyboardAppearance ?? .default) != appliedAppearance else { return }
+        applyTheme()
     }
+
+    // MARK: Host text changes
 
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
         applyTextTraits(force: false)
-        applyTheme()
+        applyThemeIfAppearanceChanged()
         hostChangedTextIfNotOurs()
     }
 
@@ -671,16 +682,24 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func dictationFailed(_ failure: DictationController.Failure) {
+        // A missing model is fetched by the app: open it instead of reporting the failure.
+        if failure == .modelMissing {
+            outcomeHaptic.notificationOccurred(.warning)
+            showMessage("音声モデルを取得するためアプリを開きます", tone: .normal, duration: 8)
+            SystemLog.notice("dictation", "モデルがないため、アプリを開いて取得します")
+            openContainingApp(AppGroup.downloadModelURL)
+            return
+        }
         outcomeHaptic.notificationOccurred(.error)
         switch failure {
         case .fullAccessOff:
             showMessage("設定でフルアクセスをオンにしてください", tone: .warning, action: .openApp, actionTitle: "設定方法", duration: 8)
-        case .appNotRunning:
-            showMessage("音声入力アプリが起動していません", tone: .warning, action: .openApp, actionTitle: "アプリを開く", duration: 12)
+        case .engineUnavailable:
+            showMessage("音声認識を開始できませんでした。もう一度お試しください", tone: .error)
         case .modelMissing:
             showMessage("音声モデルがまだありません", tone: .warning, action: .openApp, actionTitle: "アプリを開く", duration: 12)
         case .microphone(let reason):
-            let text = reason.contains("Overconstrained") || reason.contains("NotAllowed") || reason.contains("Permission")
+            let text = DictationController.isPermissionFailure(reason)
                 ? "マイクを開始できません。マイクの許可を確認してください"
                 : "マイクが止まりました。もう一度お試しください"
             showMessage(text, tone: .error)
@@ -691,7 +710,7 @@ final class KeyboardViewController: UIInputViewController {
         case .recognition(let message):
             showMessage(message, tone: .error)
         case .timeout:
-            showMessage("認識が終わりませんでした", tone: .error, action: .openApp, actionTitle: "アプリを開く", duration: 12)
+            showMessage("認識が終わりませんでした。もう一度お試しください", tone: .error)
         }
     }
 
@@ -706,23 +725,30 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: Opening the app
 
-    /// Keyboard extensions cannot call `UIApplication.open`; walk the responder chain to the
-    /// hosting application object and invoke `openURL:options:completionHandler:` on it.
-    private func openContainingApp() {
-        let url = AppGroup.openAppURL as NSURL
-        let selector = NSSelectorFromString("openURL:options:completionHandler:")
-        var responder: UIResponder? = self
-        while let current = responder {
-            if current.responds(to: selector), let method = current.method(for: selector) {
-                typealias OpenURL = @convention(c) (AnyObject, Selector, NSURL, NSDictionary, AnyObject?) -> Void
-                let open = unsafeBitCast(method, to: OpenURL.self)
-                open(current, selector, url, NSDictionary(), nil)
-                SystemLog.info("dictation", "キーボードからアプリを開きました")
-                return
-            }
-            responder = current.next
+    /// Opens the containing app from the keyboard. The keyboard's window scene can open URLs;
+    /// the result tells whether the app really opened, so a failure is reported instead of
+    /// leaving the user waiting.
+    private func openContainingApp(_ target: URL = AppGroup.openAppURL) {
+        // The scene expects `UIScene.OpenExternalURLOptions`; calling it through the responder
+        // chain with a dictionary crashed the keyboard (iOS 26+ puts the scene in the chain).
+        guard let scene = view.window?.windowScene else {
+            openContainingAppFailed("キーボードのシーンが見つかりません")
+            return
         }
-        SystemLog.error("dictation", "アプリを開く経路が見つかりませんでした")
+        scene.open(target, options: nil) { [weak self] success in
+            Task { @MainActor in
+                if success {
+                    SystemLog.info("dictation", "キーボードからアプリを開きました")
+                } else {
+                    self?.openContainingAppFailed("iOS がアプリを開きませんでした")
+                }
+            }
+        }
+    }
+
+    private func openContainingAppFailed(_ reason: String) {
+        SystemLog.error("dictation", "アプリを開けませんでした: \(reason)")
+        outcomeHaptic.notificationOccurred(.error)
         showMessage("ホーム画面から「音声入力」アプリを開いてください", tone: .warning, duration: 8)
     }
 }
