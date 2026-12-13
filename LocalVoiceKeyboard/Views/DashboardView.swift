@@ -55,6 +55,9 @@ struct DashboardView: View {
                 .padding(.bottom, 24)
             }
             .scrollDismissesKeyboard(.interactively)
+            // Tapping anywhere outside the text field hides the keyboard, like a browser.
+            // A simultaneous gesture leaves buttons and links inside the cards working.
+            .simultaneousGesture(TapGesture().onEnded { draftFocused = false })
             .background(Color(.systemGroupedBackground))
             .navigationTitle("音声入力")
             .refreshable { refresh() }
@@ -114,13 +117,13 @@ struct DashboardView: View {
         let row: (String, StatusRow.State)
         switch service.models.state(variant) {
         case .ready:
-            row = ("準備完了", .good)
+            row = ("使用可能", .good)
         case .checking:
             row = ("照合中", .busy)
         case .downloading(let fraction, _):
             row = ("取得中 \(Int(fraction * 100))%", .busy)
         case .missing:
-            row = ("未取得", .warning)
+            row = ("使用不可（モデル未取得）", .bad)
         case .failed(let message):
             row = (message, .bad)
         }
@@ -511,10 +514,10 @@ private struct ActivityBadge: View {
 
     var body: some View {
         let (text, symbol, color): (String, String, Color) = switch service.models.state(service.currentModel) {
-        case .ready: ("使えます", "checkmark.circle.fill", .green)
+        case .ready: ("使用可能", "checkmark.circle.fill", .green)
         case .checking: ("照合中", "arrow.triangle.2.circlepath", .blue)
         case .downloading: ("取得中", "arrow.down.circle.fill", .blue)
-        case .missing, .failed: ("モデル未取得", "exclamationmark.circle.fill", .orange)
+        case .missing, .failed: ("使用不可", "xmark.circle.fill", .red)
         }
         return Label(text, systemImage: symbol)
             .font(.caption.weight(.semibold))

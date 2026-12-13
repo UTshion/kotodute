@@ -287,7 +287,7 @@ final class KeyboardUITests: XCTestCase {
         if waitForModel {
             // The model must be on the device; the keyboard's extension loads it itself.
             let activity = app.descendants(matching: .any)["serviceActivity"]
-            let ready = NSPredicate(format: "label CONTAINS %@", "使えます")
+            let ready = NSPredicate(format: "label CONTAINS %@", "使用可能")
             XCTAssertEqual(XCTWaiter().wait(for: [expectation(for: ready, evaluatedWith: activity)], timeout: 90), .completed)
         }
         let field = app.textViews["dictationField"]
