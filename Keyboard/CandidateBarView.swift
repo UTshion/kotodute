@@ -106,6 +106,7 @@ final class CandidateBarView: UIView {
                 stack.addArrangedSubview(candidateButton(word, index: index, selected: index == selected))
             }
             statusLabel.text = ""
+            if selected == nil { scroll.contentOffset = .zero }
         case .message(let text, let tone, let action, let title):
             statusLabel.isHidden = false
             statusLabel.text = text
@@ -153,11 +154,14 @@ final class CandidateBarView: UIView {
     private func candidateButton(_ word: String, index: Int, selected: Bool) -> UIButton {
         var configuration = UIButton.Configuration.plain()
         configuration.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 14)
+        // One line at full width; the bar scrolls instead of squeezing long candidates.
+        configuration.titleLineBreakMode = .byClipping
         configuration.attributedTitle = AttributedString(word, attributes: AttributeContainer([
             .font: UIFont.systemFont(ofSize: 19),
             .foregroundColor: theme.candidateText,
         ]))
         let button = UIButton(configuration: configuration)
+        button.setContentCompressionResistancePriority(.required, for: .horizontal)
         button.backgroundColor = selected ? theme.candidateSelected : .clear
         button.layer.cornerRadius = 8
         button.accessibilityLabel = word
@@ -188,7 +192,9 @@ final class CandidateBarView: UIView {
             statusLabel.frame = CGRect(x: inset + 4, y: 0, width: max(0, trailing - inset - 4), height: bounds.height)
         }
         scroll.frame = CGRect(x: 4, y: 3, width: trailing - 4, height: bounds.height - 6)
-        let size = stack.systemLayoutSizeFitting(CGSize(width: UIView.layoutFittingCompressedSize.width, height: scroll.bounds.height))
+        let size = stack.systemLayoutSizeFitting(
+            CGSize(width: UIView.layoutFittingCompressedSize.width, height: scroll.bounds.height),
+            withHorizontalFittingPriority: .fittingSizeLevel, verticalFittingPriority: .required)
         stack.frame = CGRect(x: 0, y: 0, width: max(size.width, 0), height: scroll.bounds.height)
         scroll.contentSize = stack.frame.size
     }
