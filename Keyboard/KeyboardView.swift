@@ -170,7 +170,9 @@ final class KeyboardView: UIView {
         for touch in touches {
             guard let tracker = trackers.removeValue(forKey: ObjectIdentifier(touch)) else { continue }
             if case .globe = tracker.key.spec.kind {
-                onGlobe(tracker.key, event)
+                // Key views don't take touches, so this view is the one that received them;
+                // the system looks the touch up by view to tell a tap from a long press.
+                onGlobe(self, event)
             }
             finish(tracker, at: touch.location(in: self), cancelled: false)
         }
@@ -179,6 +181,9 @@ final class KeyboardView: UIView {
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         for touch in touches {
             guard let tracker = trackers.removeValue(forKey: ObjectIdentifier(touch)) else { continue }
+            if case .globe = tracker.key.spec.kind {
+                onGlobe(self, event)
+            }
             finish(tracker, at: tracker.lastPoint, cancelled: true)
         }
     }
@@ -223,7 +228,7 @@ final class KeyboardView: UIView {
                 }
             }
         case .globe:
-            onGlobe(key, event)
+            onGlobe(self, event)
         default:
             break
         }
