@@ -44,6 +44,11 @@ final class CandidateBarView: UIView {
         backgroundColor = .clear
         scroll.showsHorizontalScrollIndicator = false
         scroll.alwaysBounceHorizontal = true
+        // iOS 26 blurs content under a scroll view's edges; in a 45 pt strip the top and bottom
+        // effects meet and blur every candidate into the backdrop.
+        for effect in [scroll.topEdgeEffect, scroll.bottomEdgeEffect, scroll.leftEdgeEffect, scroll.rightEdgeEffect] {
+            effect.isHidden = true
+        }
         stack.axis = .horizontal
         stack.spacing = 2
         stack.alignment = .fill
@@ -80,8 +85,6 @@ final class CandidateBarView: UIView {
         self.theme = theme
         render(content)
     }
-
-    var statusText: String { statusLabel.text ?? "" }
 
     func render(_ content: Content) {
         self.content = content

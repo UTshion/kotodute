@@ -9,17 +9,18 @@ struct KeyboardTheme {
         isDark = appearance == .dark || traits.userInterfaceStyle == .dark
     }
 
-    var characterKey: UIColor {
-        isDark ? UIColor(white: 0.42, alpha: 1) : .white
-    }
-
-    var functionKey: UIColor {
+    /// Every key, character or function, like the system keyboard.
+    var key: UIColor {
         isDark ? UIColor(white: 0.27, alpha: 1) : UIColor(red: 0.69, green: 0.71, blue: 0.75, alpha: 1)
     }
 
-    /// Character keys darken while pressed; function keys light up.
-    var characterKeyPressed: UIColor { functionKey }
-    var functionKeyPressed: UIColor { characterKey }
+    /// The key under the finger, while pressed or flicked.
+    var keyPressed: UIColor {
+        isDark ? UIColor(white: 0.42, alpha: 1) : .white
+    }
+
+    /// Buttons outside the key grid (the recording panel).
+    var functionKey: UIColor { key }
 
     var label: UIColor { isDark ? .white : .black }
     var secondaryLabel: UIColor { isDark ? UIColor(white: 0.75, alpha: 1) : UIColor(white: 0.35, alpha: 1) }
@@ -46,20 +47,24 @@ struct KeyboardTheme {
         let candidateBarHeight: CGFloat
         let keyAreaHeight: CGFloat
 
+        /// Portrait sizes put the top edge where the system kana keyboard's is: iOS adds about
+        /// 15 pt of its own padding above a third-party keyboard and 14 pt below, so the bar and
+        /// the insets are smaller than the system keyboard's to end up at the same height
+        /// (measured on iPhone 16, iOS 26).
         static func make(for traits: UITraitCollection, width: CGFloat) -> Metrics {
             let landscape = traits.verticalSizeClass == .compact
             return Metrics(
                 sideInset: landscape ? 4 : 4.7,
-                topInset: landscape ? 4 : 7,
-                bottomInset: landscape ? 4 : 10,
+                topInset: landscape ? 4 : 2,
+                bottomInset: landscape ? 4 : 0,
                 horizontalGap: 6,
                 verticalGap: landscape ? 6 : 8,
                 cornerRadius: landscape ? 7 : 8.5,
                 characterFont: .systemFont(ofSize: landscape ? 20 : 23, weight: .regular),
                 alphabetFont: .systemFont(ofSize: landscape ? 16 : 18, weight: .regular),
                 functionFont: .systemFont(ofSize: landscape ? 14 : 16, weight: .regular),
-                candidateBarHeight: landscape ? 36 : 45,
-                keyAreaHeight: landscape ? 168 : 233
+                candidateBarHeight: landscape ? 36 : 32,
+                keyAreaHeight: landscape ? 168 : 212
             )
         }
     }

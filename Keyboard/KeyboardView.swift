@@ -37,9 +37,9 @@ final class KeyboardView: UIView {
     private var trackpadActive = false
 
     /// Labels that depend on the text field and composing state.
-    var spaceTitle = "空白" { didSet { refreshLabels() } }
-    var returnTitle = "改行" { didSet { refreshLabels() } }
-    var returnIsAccent = false { didSet { refreshLabels() } }
+    var spaceTitle = "空白" { didSet { if oldValue != spaceTitle { refreshLabels() } } }
+    var returnTitle = "改行" { didSet { if oldValue != returnTitle { refreshLabels() } } }
+    var returnIsAccent = false { didSet { if oldValue != returnIsAccent { refreshLabels() } } }
     /// While composing, the key left of わ is ゛゜小; otherwise it is 顔文字 (^_^).
     var isComposing = false { didSet { if oldValue != isComposing { refreshLabels() } } }
     var keyboardAppearance: UIKeyboardAppearance = .default {
@@ -441,13 +441,6 @@ final class KeyView: UIView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    var isFunctionKey: Bool {
-        switch spec.kind {
-        case .character, .space: false
-        default: true
-        }
-    }
-
     private func configureContent() {
         var symbol: String?
         switch spec.kind {
@@ -545,11 +538,10 @@ final class KeyView: UIView {
         } else if isAccent, !isPressed {
             backgroundColor = theme.accent
             foreground = .white
-        } else if isFunctionKey {
-            backgroundColor = isPressed ? theme.functionKeyPressed : theme.functionKey
-            foreground = theme.label
         } else {
-            backgroundColor = isPressed ? theme.characterKeyPressed : theme.characterKey
+            // Like the system keyboard, every key shares one gray; only the key being
+            // touched or flicked lights up.
+            backgroundColor = isPressed ? theme.keyPressed : theme.key
             foreground = theme.label
         }
         titleLabel.textColor = foreground
@@ -573,21 +565,54 @@ final class KeyView: UIView {
 
 // MARK: - Flick guide and balloon
 
-/// The cross of characters shown while a key is held.
-private final class FlickGuideView: UIView {
-    private var petals: [UILabel] = []
+/// One glass bubble with a character, as in the system keyboard's flick guide.
+private final class GlassPetal: UIVisualEffectView {
+    let label = UILabel()
+
+    init(tint: UIColor?) {
+        let glass = UIGlassEffect(style: .regular)
+        glass.tintColor = tint
+        super.init(effect: glass)
+        isUserInteractionEnabled = false
+        label.textAlignment = .center
+        contentView.addSubview(label)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    var tint: UIColor? {
+        get { (effect as? UIGlassEffect)?.tintColor }
+        set {
+            let glass = UIGlassEffect(style: .regular)
+            glass.tintColor = newValue
+            effect = glass
+        }
+    }
+
+    func place(_ frame: CGRect, cornerRadius: CGFloat) {
+        self.frame = frame
+        cornerConfiguration = .uniformCorners(radius: .fixed(cornerRadius))
+        label.frame = contentView.bounds
+    }
+}
+
+/// The cross of characters shown while a key is held: glass bubbles floating over the keys,
+/// merged into one shape like the system keyboard's, with the held character tinted.
+private final class FlickGuideView: UIVisualEffectView {
+    private var petals: [GlassPetal] = []
     private var theme = KeyboardTheme(UITraitCollection.current)
     private var metrics: KeyboardTheme.Metrics?
 
-    override init(frame: CGRect) {
-        super.init(frame: frame)
+    init() {
+        let container = UIGlassContainerEffect()
+        // Bubbles closer than this melt together, so the cross reads as one piece of glass.
+        container.spacing = 10
+        super.init(effect: container)
         isUserInteractionEnabled = false
         petals = (0..<5).map { _ in
-            let label = UILabel()
-            label.textAlignment = .center
-            label.clipsToBounds = true
-            addSubview(label)
-            return label
+            let petal = GlassPetal(tint: nil)
+            contentView.addSubview(petal)
+            return petal
         }
     }
 
@@ -596,13 +621,14 @@ private final class FlickGuideView: UIView {
     func apply(theme: KeyboardTheme, metrics: KeyboardTheme.Metrics) {
         self.theme = theme
         self.metrics = metrics
+        petals[0].tint = theme.accent
     }
 
     func show(flicks: [String], around key: CGRect, mode: KeyboardMode) {
         guard let metrics, let host = superview else { return }
         frame = host.bounds.insetBy(dx: 0, dy: -key.height)
         let local = key.offsetBy(dx: 0, dy: key.height)
-        let size = CGSize(width: key.width * 0.92, height: key.height * 0.92)
+        let size = CGSize(width: key.width * 0.96, height: key.height * 0.96)
         let offsets: [CGPoint] = [
             .zero,
             CGPoint(x: -key.width, y: 0),
@@ -610,38 +636,31 @@ private final class FlickGuideView: UIView {
             CGPoint(x: key.width, y: 0),
             CGPoint(x: 0, y: key.height),
         ]
-        for (index, label) in petals.enumerated() {
+        for (index, petal) in petals.enumerated() {
             let text = index < flicks.count ? flicks[index] : ""
-            label.isHidden = text.isEmpty
-            label.text = text
-            label.font = mode == .kana ? metrics.characterFont : metrics.alphabetFont
-            label.textColor = index == 0 ? .white : theme.label
-            label.backgroundColor = index == 0 ? theme.accent : theme.characterKey
-            label.layer.cornerRadius = metrics.cornerRadius
-            label.layer.borderWidth = index == 0 ? 0 : 0.5
-            label.layer.borderColor = theme.keyShadow.cgColor
+            petal.isHidden = text.isEmpty
+            petal.label.text = text
+            petal.label.font = mode == .kana ? metrics.characterFont : metrics.alphabetFont
+            petal.label.textColor = index == 0 ? .white : theme.label
             let center = CGPoint(x: local.midX + offsets[index].x, y: local.midY + offsets[index].y)
-            label.frame = CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
+            petal.place(CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2,
+                               width: size.width, height: size.height),
+                        cornerRadius: metrics.cornerRadius + 2)
         }
         isHidden = false
     }
 }
 
-/// The enlarged character shown in the flick direction.
+/// The enlarged character shown in the flick direction: a tinted glass bubble over the keys.
 private final class FlickBalloonView: UIView {
-    private let label = UILabel()
+    private let petal = GlassPetal(tint: nil)
     private var theme = KeyboardTheme(UITraitCollection.current)
     private var metrics: KeyboardTheme.Metrics?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         isUserInteractionEnabled = false
-        label.textAlignment = .center
-        addSubview(label)
-        layer.shadowColor = UIColor.black.cgColor
-        layer.shadowOpacity = 0.25
-        layer.shadowRadius = 6
-        layer.shadowOffset = CGSize(width: 0, height: 2)
+        addSubview(petal)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -649,11 +668,12 @@ private final class FlickBalloonView: UIView {
     func apply(theme: KeyboardTheme, metrics: KeyboardTheme.Metrics) {
         self.theme = theme
         self.metrics = metrics
+        petal.tint = theme.accent
     }
 
     func show(_ text: String, from key: CGRect, direction: FlickDirection, mode: KeyboardMode) {
         guard let metrics else { return }
-        let size = CGSize(width: key.width * 1.05, height: key.height * 1.05)
+        let size = CGSize(width: key.width * 1.1, height: key.height * 1.1)
         var center = CGPoint(x: key.midX, y: key.midY)
         switch direction {
         case .left: center.x -= key.width * 0.85
@@ -662,12 +682,11 @@ private final class FlickBalloonView: UIView {
         case .down: center.y += key.height * 0.9
         }
         frame = CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
-        backgroundColor = theme.accent
-        layer.cornerRadius = metrics.cornerRadius
-        label.frame = bounds
-        label.text = text
-        label.textColor = .white
-        label.font = .systemFont(ofSize: (mode == .kana ? metrics.characterFont.pointSize : metrics.alphabetFont.pointSize) + 8)
+        petal.place(bounds, cornerRadius: metrics.cornerRadius + 3)
+        petal.label.text = text
+        petal.label.textColor = .white
+        petal.label.font = .systemFont(ofSize: (mode == .kana ? metrics.characterFont.pointSize : metrics.alphabetFont.pointSize) + 8,
+                                       weight: .medium)
         isHidden = false
     }
 }
