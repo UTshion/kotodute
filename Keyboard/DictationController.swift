@@ -74,6 +74,10 @@ final class DictationController {
     /// dictation doesn't wait for it. Cheap when both are already up.
     func warmUp() {
         guard hasFullAccess() else { return }
+        // The model needs ~600 MB. On a device with little memory (3 GB or less) loading it as
+        // soon as the keyboard appears gets processes killed, typing included, so there the
+        // load waits for the first dictation.
+        guard ProcessInfo.processInfo.physicalMemory >= 4 * 1_024 * 1_024 * 1_024 else { return }
         Task { _ = await prepareEngine() }
     }
 

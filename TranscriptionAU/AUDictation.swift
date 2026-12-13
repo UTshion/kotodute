@@ -78,6 +78,14 @@ final class AUDictation {
         status.setModel(.loading, variant)
         let started = Date()
         let writtenBefore = DiskMonitor.processBytesWritten()
+        // A process killed for memory leaves no trace, so the last logged value shows how far it got.
+        let sampler = Task.detached {
+            while !Task.isCancelled && TranscriptionEngine.isLowMemoryDevice {
+                SystemLog.info("au", "モデル読み込み中（\(processMemoryMegabytes()) MB）")
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+        defer { sampler.cancel() }
         do {
             try await engine.load(variant)
             let seconds = Date().timeIntervalSince(started)

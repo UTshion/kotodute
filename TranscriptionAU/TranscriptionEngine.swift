@@ -1,3 +1,4 @@
+import CoreML
 import FluidAudio
 import Foundation
 
@@ -11,6 +12,10 @@ actor TranscriptionEngine {
     private var models: CoherePipeline.LoadedModels?
     private var loadedVariant: ModelVariant?
     private var loading: (variant: ModelVariant, task: Task<CoherePipeline.LoadedModels, Error>)?
+
+    nonisolated static var isLowMemoryDevice: Bool {
+        ProcessInfo.processInfo.physicalMemory < 4 * 1_024 * 1_024 * 1_024
+    }
 
     var isLoaded: Bool { models != nil }
 
@@ -26,12 +31,17 @@ actor TranscriptionEngine {
         }
         models = nil
         loadedVariant = nil
+        // A device with 3 GB or less has the extension killed at ~880 MB, which the Neural
+        // Engine and GPU paths reach (the weights are copied for them); the CPU path maps the
+        // weights instead and stays well below.
+        let units: MLComputeUnits? = Self.isLowMemoryDevice ? .cpuOnly : nil
         let task = Task.detached(priority: .userInitiated) {
             try await CoherePipeline.loadModels(
                 encoderDir: directory,
                 decoderDir: directory,
                 vocabDir: directory,
                 model: .transcribe2Nano,
+                computeUnits: units,
                 wordTimestamps: false
             )
         }
