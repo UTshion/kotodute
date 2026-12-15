@@ -48,6 +48,18 @@ final class KeyboardUITests: XCTestCase {
         XCTAssertTrue(value(field).contains("き"), value(field))
     }
 
+    /// A quick flick right after a tap on the same key adds a character instead of toggling
+    /// the previous one (the flick's direction is read where the finger lifts).
+    func testQuickFlickAfterTapOnSameKeyAddsCharacter() {
+        let (app, field) = launchWithKeyboard()
+        let ka = key(app, "か")
+        ka.tap()
+        let start = ka.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.01, thenDragTo: start.withOffset(CGVector(dx: -40, dy: 0)),
+                    withVelocity: .fast, thenHoldForDuration: 0)
+        XCTAssertTrue(value(field).hasSuffix("かき"), value(field))
+    }
+
     func testFlickUpOnPunctuationInsertsQuestionMark() {
         let (app, field) = launchWithKeyboard()
         let mark = key(app, "、")

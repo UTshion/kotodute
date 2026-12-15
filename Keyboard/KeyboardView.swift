@@ -162,13 +162,18 @@ final class KeyboardView: UIView {
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         for touch in touches {
             // Rolling over to a new key commits the keys still held, as the system keyboard does.
+            // Their latest position may not have been delivered as a move yet, so read it from
+            // the touch itself: a flick under way then still counts as that flick.
             for (id, tracker) in trackers where tracker.key.spec.isCharacter {
-                finish(tracker, at: tracker.lastPoint, cancelled: false)
+                let current = tracker.touch?.location(in: self) ?? tracker.lastPoint
+                move(tracker, to: current)
+                finish(tracker, at: current, cancelled: false)
                 trackers[id] = nil
             }
             let point = touch.location(in: self)
             guard let key = key(at: point) else { continue }
             let tracker = TouchTracker(key: key, start: point)
+            tracker.touch = touch
             trackers[ObjectIdentifier(touch)] = tracker
             begin(tracker, event: event)
         }
@@ -189,7 +194,14 @@ final class KeyboardView: UIView {
                 // the system looks the touch up by view to tell a tap from a long press.
                 onGlobe(self, event)
             }
-            finish(tracker, at: touch.location(in: self), cancelled: false)
+            let point = touch.location(in: self)
+            if tracker.key.spec.isCharacter {
+                // A quick flick can lift before any move reaches us; the direction must come
+                // from where the finger left, or the flick turns into a tap (and, after a tap on
+                // the same key, into a toggle that replaces the previous character).
+                move(tracker, to: point)
+            }
+            finish(tracker, at: point, cancelled: false)
         }
     }
 
@@ -383,6 +395,7 @@ final class KeyboardView: UIView {
 
 private final class TouchTracker {
     let key: KeyView
+    weak var touch: UITouch?
     let start: CGPoint
     var lastPoint: CGPoint
     var direction: FlickDirection?
