@@ -30,6 +30,16 @@ final class KeyboardUITests: XCTestCase {
         XCTAssertTrue(value(field).hasSuffix("うあ"), value(field))
     }
 
+    /// After a pause, tapping the same key starts a new character instead of cycling.
+    func testSameKeyAfterPauseStartsNewCharacter() {
+        let (app, field) = launchWithKeyboard()
+        let na = key(app, "な")
+        na.tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        na.tap()
+        XCTAssertTrue(value(field).hasSuffix("なな"), value(field))
+    }
+
     func testUndoKeyStepsToggleBackwards() {
         let (app, field) = launchWithKeyboard()
         let ka = key(app, "か")

@@ -42,6 +42,10 @@ final class KeyboardViewController: UIInputViewController {
     private var usesMarkedText = true
     private var flickOnly = false
     private var toggle: (keyID: String, cycle: [String], index: Int)?
+    /// When a character key was last tapped: tapping the same key again after a pause starts a
+    /// new character instead of cycling (にの rather than ね), like the system keyboard.
+    private var lastTapTime = Date.distantPast
+    private static let toggleTimeout: TimeInterval = 1.0
     private var lastOwnEdit = Date.distantPast
     private var showingKaomoji = false
 
@@ -339,7 +343,10 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func tapCharacter(keyID: String, cycle: [String]) {
-        if !flickOnly, let current = toggle, current.keyID == keyID, cycle.count > 1 {
+        let now = Date()
+        defer { lastTapTime = now }
+        if !flickOnly, let current = toggle, current.keyID == keyID, cycle.count > 1,
+           now.timeIntervalSince(lastTapTime) < Self.toggleTimeout {
             let next = (current.index + 1) % cycle.count
             replaceLastCharacter(with: cycle[next])
             toggle = (keyID, cycle, next)
