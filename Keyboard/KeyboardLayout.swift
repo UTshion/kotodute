@@ -146,7 +146,8 @@ enum KeyboardLayout {
 }
 
 /// Kana conversions used by toggling, ゛゜小 and the katakana candidate.
-enum KanaTables {
+/// Nonisolated so the candidate forms can be made off the main thread.
+nonisolated enum KanaTables {
     /// ゛゜小 cycles, matching the system keyboard.
     private static let modifierCycles: [[String]] = [
         ["か", "が"], ["き", "ぎ"], ["く", "ぐ"], ["け", "げ"], ["こ", "ご"],
@@ -177,16 +178,39 @@ enum KanaTables {
         return character == character.lowercased() ? character.uppercased() : character.lowercased()
     }
 
+    /// Hiragana and katakana sit 0x60 apart (ぁ U+3041…ゖ U+3096, ァ U+30A1…ヶ U+30F6), so
+    /// shifting the scalars is enough, and far cheaper than an ICU transform on every key.
+    private static let kanaOffset: UInt32 = 0x60
+
     static func katakana(_ text: String) -> String {
-        text.applyingTransform(.hiraganaToKatakana, reverse: false) ?? text
+        shifted(text, from: 0x3041...0x3096, by: Int64(kanaOffset))
     }
 
     static func hiragana(_ text: String) -> String {
-        text.applyingTransform(.hiraganaToKatakana, reverse: true) ?? text
+        shifted(text, from: 0x30A1...0x30F6, by: -Int64(kanaOffset))
     }
 
+    /// Uses ICU (half-width katakana has no simple mapping), so keep it off the main thread.
     static func halfwidth(_ text: String) -> String {
         text.applyingTransform(.fullwidthToHalfwidth, reverse: false) ?? text
+    }
+
+    /// The reading's hiragana, katakana and half-width katakana forms, offered as candidates.
+    static func candidateForms(of reading: String) -> [String] {
+        let katakana = katakana(reading)
+        return [hiragana(reading), katakana, halfwidth(katakana)]
+    }
+
+    private static func shifted(_ text: String, from range: ClosedRange<UInt32>, by offset: Int64) -> String {
+        var scalars = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars {
+            if range.contains(scalar.value), let moved = Unicode.Scalar(UInt32(Int64(scalar.value) + offset)) {
+                scalars.append(moved)
+            } else {
+                scalars.append(scalar)
+            }
+        }
+        return String(scalars)
     }
 
     static func isKana(_ text: String) -> Bool {

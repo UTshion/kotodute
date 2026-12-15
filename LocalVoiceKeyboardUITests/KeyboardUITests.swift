@@ -98,9 +98,17 @@ final class KeyboardUITests: XCTestCase {
     func testSpaceCyclesCandidatesWhileComposing() {
         let (app, field) = launchWithKeyboard()
         key(app, "あ").tap()
+        // Like the system keyboard, the first 次候補 picks the best conversion and the next
+        // press moves to the second.
+        let first = app.buttons["candidate-0"]
+        let second = app.buttons["candidate-1"]
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
         key(app, "次候補").tap()
+        XCTAssertTrue(value(field).hasSuffix(first.label), value(field))
+        key(app, "次候補").tap()
+        let expected = second.label
         key(app, "確定").tap()
-        XCTAssertTrue(value(field).contains("ア"), value(field))
+        XCTAssertTrue(value(field).hasSuffix(expected), value(field))
     }
 
     func testAlphabetModeToggleAndCase() {

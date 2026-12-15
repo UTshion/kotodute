@@ -27,7 +27,17 @@ final class KeyboardViewController: UIInputViewController {
     private var candidateLabels: [String] = []
     private var conversions: [KanaKanjiEngine.Conversion?] = []
     private var selectedCandidate: Int?
+    /// The reading the candidates belong to. While a conversion runs in the background the bar
+    /// keeps showing the previous candidates, so this can lag behind `composing`.
+    private var candidatesReading: String?
+    /// False while the candidates are only kana forms shown until the converter answers.
+    private var candidatesAreConverted = false
+    private var conversionTask: Task<Void, Never>?
     private var kanaKanji: KanaKanjiEngine?
+    /// Typing settings, read when the keyboard appears rather than from the shared defaults on
+    /// every key press (they can only change in the app, while the keyboard is hidden).
+    private var usesMarkedText = true
+    private var flickOnly = false
     private var toggle: (keyID: String, cycle: [String], index: Int)?
     private var lastOwnEdit = Date.distantPast
     private var showingKaomoji = false
@@ -119,6 +129,8 @@ final class KeyboardViewController: UIInputViewController {
         DictationChannel.writeKeyboardStatus(.init(updatedAt: Date(), hasFullAccess: hasFullAccess))
         // The app may have downloaded the conversion model since the engine was created.
         if kanaKanji?.usesNeuralModel == false, composing.isEmpty { kanaKanji = nil }
+        usesMarkedText = DictationSettings.markedText
+        flickOnly = DictationSettings.flickOnly
         if DictationSettings.keyHaptics, hasFullAccess {
             keyHaptic = UIImpactFeedbackGenerator(style: .light)
             keyHaptic?.prepare()
@@ -131,7 +143,25 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        stopDelayingKeyTouches()
         dictation.warmUp()
+    }
+
+    /// The system's screen-edge gesture recognizers (home indicator, edge swipes) sit on the
+    /// keyboard's window and hold back touches near the bottom edge until they rule out a swipe,
+    /// which makes the bottom row feel late. Keys should see touches at once, as on the system
+    /// keyboard; the gestures themselves still work.
+    private func stopDelayingKeyTouches() {
+        var current: UIView? = view
+        while let view = current {
+            for recognizer in view.gestureRecognizers ?? [] where recognizer.delaysTouchesBegan {
+                recognizer.delaysTouchesBegan = false
+            }
+            current = view.superview
+        }
+        for recognizer in view.window?.gestureRecognizers ?? [] where recognizer.delaysTouchesBegan {
+            recognizer.delaysTouchesBegan = false
+        }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -194,6 +224,8 @@ final class KeyboardViewController: UIInputViewController {
         guard Date().timeIntervalSince(lastOwnEdit) > 0.4 else { return }
         if !composing.isEmpty {
             composing = ""
+            conversionTask?.cancel()
+            conversionTask = nil
             clearCandidates()
             kanaKanji?.reset()
             refreshComposingUI()
@@ -297,7 +329,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func tapCharacter(keyID: String, cycle: [String]) {
-        if !DictationSettings.flickOnly, let current = toggle, current.keyID == keyID, cycle.count > 1 {
+        if !flickOnly, let current = toggle, current.keyID == keyID, cycle.count > 1 {
             let next = (current.index + 1) % cycle.count
             replaceLastCharacter(with: cycle[next])
             toggle = (keyID, cycle, next)
@@ -328,7 +360,7 @@ final class KeyboardViewController: UIInputViewController {
         guard !text.isEmpty else { return }
         if composable, composesInCurrentMode {
             composing += text
-            composingIsMarked = DictationSettings.markedText
+            composingIsMarked = usesMarkedText
             selectedCandidate = nil
             if composingIsMarked {
                 setMarked(composing)
@@ -407,27 +439,94 @@ final class KeyboardViewController: UIInputViewController {
         return composing
     }
 
+    /// Starts converting the new reading in the background. Until the result arrives the bar
+    /// keeps the previous candidates (or, at first, the reading's kana forms) so typing never
+    /// waits for the converter.
     private func updateCandidates() {
-        clearCandidates()
+        selectedCandidate = nil
+        conversionTask?.cancel()
+        conversionTask = nil
         guard !composing.isEmpty else {
+            clearCandidates()
             refreshComposingUI()
             return
         }
+        let reading = composing
+        if candidates.isEmpty {
+            // Cheap forms only; the half-width one comes with the conversion.
+            setCandidates([], forms: [reading, KanaTables.katakana(reading)], for: reading, converted: false)
+        }
+        refreshComposingUI()
+        let engine = kanaKanjiEngine()
+        let context = textBeforeComposing()
+        // Two passes. The dictionary pass is incremental and cheap, so it runs on every key and
+        // the bar keeps up with typing. Zenzai rebuilds everything and keeps the performance
+        // cores busy, slowing the host app showing each new character, so it only runs once
+        // typing pauses (次候補 runs it at once instead; see `ensureConvertedCandidates`). A key
+        // arriving meanwhile cancels the wait.
+        conversionTask = Task { [weak self] in
+            guard let quick = await engine.conversions(for: reading, leftContext: context, pass: .dictionary) else { return }
+            let forms = await Self.candidateForms(of: reading)
+            let final = !engine.usesNeuralModel
+            guard self?.showConversion(quick, forms: forms, for: reading, final: final) == true, !final else { return }
+            try? await Task.sleep(for: Self.neuralIdleDelay)
+            guard !Task.isCancelled else { return }
+            guard let best = await engine.conversions(for: reading, leftContext: context, pass: .neural) else { return }
+            self?.showConversion(best, forms: forms, for: reading, final: true)
+        }
+    }
+
+    /// Shows a conversion result if it still belongs to what is being typed (and the user
+    /// hasn't started picking a candidate). Returns whether it was shown.
+    @discardableResult
+    private func showConversion(_ results: [KanaKanjiEngine.Conversion], forms: [String], for reading: String,
+                                final: Bool) -> Bool {
+        guard !Task.isCancelled, composing == reading, selectedCandidate == nil else { return false }
+        if final { conversionTask = nil }
+        setCandidates(results, forms: forms, for: reading, converted: final)
+        refreshComposingUI()
+        return true
+    }
+
+    /// How long typing must pause before Zenzai runs. Longer than the gaps between keys in
+    /// steady flicking, so the inference rarely overlaps typing.
+    private static let neuralIdleDelay: Duration = .milliseconds(300)
+
+    @concurrent
+    private nonisolated static func candidateForms(of reading: String) async -> [String] {
+        KanaTables.candidateForms(of: reading)
+    }
+
+    /// Makes sure the candidates are the converter's for the current reading, waiting for them
+    /// if needed. Used when the user acts on a candidate (次候補, tapping one).
+    private func ensureConvertedCandidates() {
+        guard !composing.isEmpty, !(candidatesAreConverted && candidatesReading == composing) else { return }
+        conversionTask?.cancel()
+        conversionTask = nil
+        let result = kanaKanjiEngine().conversionsNow(for: composing, leftContext: textBeforeComposing())
+        setCandidates(result, forms: KanaTables.candidateForms(of: composing), for: composing, converted: true)
+    }
+
+    /// Fills the candidate list: the converter's results in its order (best first, as the system
+    /// keyboard lists them), then any kana forms of the reading it didn't already offer.
+    private func setCandidates(_ results: [KanaKanjiEngine.Conversion], forms: [String], for reading: String,
+                               converted: Bool) {
+        clearCandidates()
+        var seen = Set<String>()
         func add(_ label: String, shows text: String, from conversion: KanaKanjiEngine.Conversion?) {
-            guard !text.isEmpty, !candidates.contains(text) else { return }
+            guard !text.isEmpty, seen.insert(text).inserted else { return }
             candidates.append(text)
             candidateLabels.append(label)
             conversions.append(conversion)
         }
-        add(composing, shows: composing, from: nil)
-        for conversion in kanaKanjiEngine().conversions(for: composing, leftContext: textBeforeComposing()) {
+        for conversion in results {
             add(conversion.text, shows: conversion.text + conversion.remainder, from: conversion)
         }
-        for kana in [KanaTables.hiragana(composing), KanaTables.katakana(composing),
-                     KanaTables.halfwidth(KanaTables.katakana(composing))] {
+        for kana in forms {
             add(kana, shows: kana, from: nil)
         }
-        refreshComposingUI()
+        candidatesReading = reading
+        candidatesAreConverted = converted
     }
 
     private func clearCandidates() {
@@ -435,6 +534,8 @@ final class KeyboardViewController: UIInputViewController {
         candidateLabels = []
         conversions = []
         selectedCandidate = nil
+        candidatesReading = nil
+        candidatesAreConverted = false
     }
 
     /// Created on first use, so a keyboard that only dictates never reads the dictionary.
@@ -457,10 +558,12 @@ final class KeyboardViewController: UIInputViewController {
         return text
     }
 
+    /// 次候補: the first press selects the best conversion, later presses move along the list.
     private func nextCandidate() {
+        ensureConvertedCandidates()
         guard !candidates.isEmpty else { return }
         let before = displayedComposing
-        selectedCandidate = ((selectedCandidate ?? 0) + 1) % candidates.count
+        selectedCandidate = selectedCandidate.map { ($0 + 1) % candidates.count } ?? 0
         show(candidate: displayedComposing, replacing: before)
         refreshComposingUI()
     }
@@ -476,6 +579,18 @@ final class KeyboardViewController: UIInputViewController {
         }
         guard candidates.indices.contains(index) else { return }
         let before = displayedComposing
+        var index = index
+        if candidatesReading != composing {
+            // The tap landed on candidates of an earlier reading: take the same text from the
+            // current reading's candidates, or just show those if it isn't among them.
+            let tapped = candidates[index]
+            ensureConvertedCandidates()
+            guard let current = candidates.firstIndex(of: tapped) else {
+                refreshComposingUI()
+                return
+            }
+            index = current
+        }
         selectedCandidate = index
         show(candidate: displayedComposing, replacing: before)
         commitComposing(keepingRemainder: true)
@@ -517,6 +632,8 @@ final class KeyboardViewController: UIInputViewController {
         }
         if let conversion { kanaKanji?.commit(conversion) }
         kanaKanji?.reset()
+        conversionTask?.cancel()
+        conversionTask = nil
         composing = ""
         clearCandidates()
         toggle = nil
