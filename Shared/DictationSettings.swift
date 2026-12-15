@@ -69,6 +69,7 @@ nonisolated enum DictationSettings {
         static let livePreview = "settings.livePreview"
         static let flickOnly = "settings.flickOnly"
         static let keyHaptics = "settings.keyHaptics"
+        static let keySounds = "settings.keySounds"
         static let markedText = "settings.markedText"
     }
 
@@ -139,6 +140,12 @@ nonisolated enum DictationSettings {
     static var keyHaptics: Bool {
         get { bool(Key.keyHaptics, default: true) }
         set { defaults.set(newValue, forKey: Key.keyHaptics) }
+    }
+
+    /// Plays the system keyboard's key sounds (muted by the Ring/Silent switch).
+    static var keySounds: Bool {
+        get { bool(Key.keySounds, default: true) }
+        set { defaults.set(newValue, forKey: Key.keySounds) }
     }
 
     /// Typed kana stays underlined (marked) until confirmed, like the system keyboard.

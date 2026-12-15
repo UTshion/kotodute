@@ -19,12 +19,27 @@ enum KeyEvent {
     case trackpadEnded
 }
 
+/// Which of the system keyboard's key sounds a key plays.
+enum KeySound {
+    case character, delete, modifier
+
+    /// The system keyboard's own sounds: key press click, delete, and modifier keys.
+    var systemSoundID: UInt32 {
+        switch self {
+        case .character: 1104
+        case .delete: 1155
+        case .modifier: 1156
+        }
+    }
+}
+
 /// The 5×4 kana 10-key grid, laid out and touch-tracked by hand to match the system keyboard:
 /// press highlights, a flick guide after holding, a balloon in the flick direction, delete
 /// repeat, and the space-bar trackpad.
 final class KeyboardView: UIView {
     var onEvent: (KeyEvent) -> Void = { _ in }
-    var onKeyDown: () -> Void = {}
+    /// A key went down (or delete repeated): play its sound and haptic.
+    var onKeyDown: (KeySound) -> Void = { _ in }
     var onGlobe: (UIView, UIEvent?) -> Void = { _, _ in }
 
     private(set) var mode: KeyboardMode = .kana
@@ -201,7 +216,7 @@ final class KeyboardView: UIView {
     private func begin(_ tracker: TouchTracker, event: UIEvent?) {
         let key = tracker.key
         key.isPressed = true
-        onKeyDown()
+        onKeyDown(key.spec.sound)
         switch key.spec.kind {
         case .character:
             // Holding still shows the guide with every direction.
@@ -305,6 +320,7 @@ final class KeyboardView: UIView {
 
     private func startDeleteRepeat(_ tracker: TouchTracker) {
         tracker.repeatStarted = Date()
+        onKeyDown(.delete)
         onEvent(.delete(repeating: true))
         scheduleDeleteRepeat(tracker, after: 0.1)
     }
@@ -313,6 +329,7 @@ final class KeyboardView: UIView {
         tracker.repeatTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: false) { [weak self, weak tracker] _ in
             MainActor.assumeIsolated {
                 guard let self, let tracker, self.trackers.values.contains(where: { $0 === tracker }) else { return }
+                self.onKeyDown(.delete)
                 self.onEvent(.delete(repeating: true))
                 // Speeds up after holding, like the system keyboard.
                 let held = Date().timeIntervalSince(tracker.repeatStarted ?? Date())

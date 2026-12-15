@@ -1,3 +1,4 @@
+import AudioToolbox
 import KanaKanjiConversion
 import UIKit
 
@@ -14,6 +15,8 @@ final class KeyboardViewController: UIInputViewController {
     private let dictation = DictationController()
     private var heightConstraint: NSLayoutConstraint?
     private var keyHaptic: UIImpactFeedbackGenerator?
+    private var playsKeySounds = false
+    private static let soundQueue = DispatchQueue(label: "kotodute.key-sound", qos: .userInteractive)
     private let outcomeHaptic = UINotificationFeedbackGenerator()
 
     // Typing state
@@ -52,8 +55,6 @@ final class KeyboardViewController: UIInputViewController {
     private var livePartial = ""
     private var messageTask: Task<Void, Never>?
 
-    @objc var enableInputClicksWhenVisible: Bool { true }
-
     // MARK: Lifecycle
 
     override func viewDidLoad() {
@@ -63,7 +64,7 @@ final class KeyboardViewController: UIInputViewController {
         view.backgroundColor = .clear
         SystemLog.info("keyboard", "キーボードを読み込みました（\(processMemoryMegabytes()) MB）")
 
-        let root = ClickableInputView()
+        let root = UIView()
         root.translatesAutoresizingMaskIntoConstraints = false
         root.backgroundColor = .clear
         view.addSubview(root)
@@ -102,7 +103,7 @@ final class KeyboardViewController: UIInputViewController {
         root.bringSubviewToFront(recordingPanel)
 
         keyboardView.onEvent = { [weak self] event in self?.handle(event) }
-        keyboardView.onKeyDown = { [weak self] in self?.keyDownFeedback() }
+        keyboardView.onKeyDown = { [weak self] sound in self?.keyDownFeedback(sound) }
         keyboardView.onGlobe = { [weak self] view, event in
             self?.handleInputModeList(from: view, with: event ?? UIEvent())
         }
@@ -131,6 +132,8 @@ final class KeyboardViewController: UIInputViewController {
         if kanaKanji?.usesNeuralModel == false, composing.isEmpty { kanaKanji = nil }
         usesMarkedText = DictationSettings.markedText
         flickOnly = DictationSettings.flickOnly
+        // Sounds, like haptics, need full access in a keyboard extension.
+        playsKeySounds = DictationSettings.keySounds && hasFullAccess
         if DictationSettings.keyHaptics, hasFullAccess {
             keyHaptic = UIImpactFeedbackGenerator(style: .light)
             keyHaptic?.prepare()
@@ -260,8 +263,15 @@ final class KeyboardViewController: UIInputViewController {
 
     // MARK: Key events
 
-    private func keyDownFeedback() {
-        UIDevice.current.playInputClick()
+    /// The system keyboard's sounds, played directly: `playInputClick` has only the one click
+    /// for every key (and only sounds when the root input view adopts UIInputViewAudioFeedback).
+    /// Played from a background queue: the call talks to the audio server and can take a few
+    /// milliseconds, which the touch handling shouldn't wait for.
+    private func keyDownFeedback(_ sound: KeySound) {
+        if playsKeySounds {
+            let id = sound.systemSoundID
+            Self.soundQueue.async { AudioServicesPlaySystemSound(id) }
+        }
         keyHaptic?.impactOccurred()
         keyHaptic?.prepare()
     }
@@ -800,7 +810,6 @@ final class KeyboardViewController: UIInputViewController {
             setRecordingPanelVisible(true)
             setBar(.live("", isFinal: false))
         case .recording:
-            UIDevice.current.playInputClick()
             outcomeHaptic.prepare()
             recordingPanel.setPhase(.recording)
         case .waiting:
@@ -930,9 +939,4 @@ final class KeyboardViewController: UIInputViewController {
         outcomeHaptic.notificationOccurred(.error)
         showMessage("ホーム画面から「音声入力」アプリを開いてください", tone: .warning, duration: 8)
     }
-}
-
-/// The input view must adopt `UIInputViewAudioFeedback` for `playInputClick` to sound.
-private final class ClickableInputView: UIView, UIInputViewAudioFeedback {
-    @objc var enableInputClicksWhenVisible: Bool { true }
 }

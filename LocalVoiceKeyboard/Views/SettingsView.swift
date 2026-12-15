@@ -14,6 +14,7 @@ struct SettingsView: View {
     @AppStorage(DictationSettings.Key.flickOnly, store: AppGroup.defaults) private var flickOnly = false
     @AppStorage(DictationSettings.Key.markedText, store: AppGroup.defaults) private var markedText = true
     @AppStorage(DictationSettings.Key.keyHaptics, store: AppGroup.defaults) private var keyHaptics = true
+    @AppStorage(DictationSettings.Key.keySounds, store: AppGroup.defaults) private var keySounds = true
 
     var body: some View {
         NavigationStack {
@@ -99,8 +100,9 @@ struct SettingsView: View {
             Toggle("フリックのみ", isOn: $flickOnly)
             Toggle("入力中の文字に下線を表示", isOn: $markedText)
             Toggle("キーを押したときの触覚", isOn: $keyHaptics)
+            Toggle("キーを押したときの音", isOn: $keySounds)
         } header: {
-            InfoHeader(title: "キーボード", info: "フリックのみをオンにすると、同じキーを続けて押しても文字が切り替わらず、同じ文字が続けて入ります。下線は純正と同じく「確定」で消えます。下線を嫌うアプリではオフにしてください。")
+            InfoHeader(title: "キーボード", info: "フリックのみをオンにすると、同じキーを続けて押しても文字が切り替わらず、同じ文字が続けて入ります。下線は純正と同じく「確定」で消えます。下線を嫌うアプリではオフにしてください。キーの音は純正キーボードと同じ音で、消音モード中は鳴りません。触覚と音にはフルアクセスが必要です。")
         }
     }
 

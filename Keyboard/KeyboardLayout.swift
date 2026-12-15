@@ -48,6 +48,16 @@ struct KeySpec: Equatable {
     var isCharacter: Bool {
         if case .character = kind { true } else { false }
     }
+
+    /// As on the system keyboard: characters (゛゜小 included) click, delete has its own sound,
+    /// and the other function keys play the modifier sound.
+    var sound: KeySound {
+        switch kind {
+        case .character, .modifier: .character
+        case .delete: .delete
+        default: .modifier
+        }
+    }
 }
 
 enum KeyboardLayout {
