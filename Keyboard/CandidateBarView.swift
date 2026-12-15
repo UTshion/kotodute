@@ -29,8 +29,10 @@ final class CandidateBarView: UIView {
     /// A microphone button for devices that show a globe key instead.
     var showsMicrophone = false { didSet { setNeedsLayout() } }
 
-    private let scroll = UIScrollView()
-    private let stack = UIStackView()
+    private let scroll = CandidateScrollView()
+    /// Candidate cells, reused across renders so typing doesn't rebuild the bar's views.
+    private var cells: [CandidateCell] = []
+    private var visibleCellCount = 0
     private let statusLabel = UILabel()
     private let actionButton = UIButton(type: .system)
     private let microphoneButton = UIButton(type: .system)
@@ -43,16 +45,18 @@ final class CandidateBarView: UIView {
         super.init(frame: frame)
         backgroundColor = .clear
         scroll.showsHorizontalScrollIndicator = false
+        scroll.showsVerticalScrollIndicator = false
         scroll.alwaysBounceHorizontal = true
+        scroll.alwaysBounceVertical = false
+        // Touches reach the candidates at once instead of after UIScrollView's 150 ms wait to see
+        // whether a drag starts; a drag that starts on a candidate still scrolls (see the class).
+        scroll.delaysContentTouches = false
+        scroll.canCancelContentTouches = true
         // iOS 26 blurs content under a scroll view's edges; in a 45 pt strip the top and bottom
         // effects meet and blur every candidate into the backdrop.
         for effect in [scroll.topEdgeEffect, scroll.bottomEdgeEffect, scroll.leftEdgeEffect, scroll.rightEdgeEffect] {
             effect.isHidden = true
         }
-        stack.axis = .horizontal
-        stack.spacing = 2
-        stack.alignment = .fill
-        scroll.addSubview(stack)
         addSubview(scroll)
 
         statusLabel.font = .systemFont(ofSize: 15)
@@ -83,12 +87,15 @@ final class CandidateBarView: UIView {
 
     func apply(theme: KeyboardTheme) {
         self.theme = theme
-        render(content)
+        render(content, force: true)
     }
 
-    func render(_ content: Content) {
+    /// Shows `content`. Rendering the same content again does nothing, so the host's frequent
+    /// text callbacks don't disturb a scroll or a touch in progress.
+    func render(_ content: Content, force: Bool = false) {
+        let previous = self.content
+        guard force || content != previous else { return }
         self.content = content
-        stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         action = nil
         actionButton.isHidden = true
         statusLabel.isHidden = true
@@ -97,16 +104,25 @@ final class CandidateBarView: UIView {
         statusLabel.textColor = theme.label
         microphoneButton.tintColor = theme.label
 
+        if case .candidates = content {} else { hideCandidates() }
+
         switch content {
         case .empty:
             statusLabel.text = ""
         case .candidates(let words, let selected):
             scroll.isHidden = false
-            for (index, word) in words.enumerated() {
-                stack.addArrangedSubview(candidateButton(word, index: index, selected: index == selected))
-            }
             statusLabel.text = ""
-            if selected == nil { scroll.contentOffset = .zero }
+            if case .candidates(let previousWords, _) = previous, previousWords == words, !force {
+                // Only the selection moved (次候補): restyle and keep it in view.
+                for (index, cell) in cells.prefix(visibleCellCount).enumerated() {
+                    cell.isSelectedCandidate = index == selected
+                }
+                scrollToSelected(selected)
+                return
+            }
+            showCandidates(words, selected: selected)
+            scroll.contentOffset = .zero
+            scrollToSelected(selected)
         case .message(let text, let tone, let action, let title):
             statusLabel.isHidden = false
             statusLabel.text = text
@@ -151,23 +167,53 @@ final class CandidateBarView: UIView {
         actionButton.backgroundColor = isAccent ? theme.accent : theme.candidateSelected
     }
 
-    private func candidateButton(_ word: String, index: Int, selected: Bool) -> UIButton {
-        var configuration = UIButton.Configuration.plain()
-        configuration.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 14)
-        // One line at full width; the bar scrolls instead of squeezing long candidates.
-        configuration.titleLineBreakMode = .byClipping
-        configuration.attributedTitle = AttributedString(word, attributes: AttributeContainer([
-            .font: UIFont.systemFont(ofSize: 19),
-            .foregroundColor: theme.candidateText,
-        ]))
-        let button = UIButton(configuration: configuration)
-        button.setContentCompressionResistancePriority(.required, for: .horizontal)
-        button.backgroundColor = selected ? theme.candidateSelected : .clear
-        button.layer.cornerRadius = 8
-        button.accessibilityLabel = word
-        button.accessibilityIdentifier = "candidate-\(index)"
-        button.addAction(UIAction { [weak self] _ in self?.onCandidate(index) }, for: .touchUpInside)
-        return button
+    // MARK: Candidates
+
+    private func showCandidates(_ words: [String], selected: Int?) {
+        while cells.count < words.count {
+            let cell = CandidateCell()
+            cell.addAction(UIAction { [weak self, weak cell] _ in
+                guard let self, let cell else { return }
+                self.onCandidate(cell.index)
+            }, for: .touchUpInside)
+            scroll.addSubview(cell)
+            cells.append(cell)
+        }
+        for (index, cell) in cells.enumerated() {
+            if index < words.count {
+                cell.configure(word: words[index], index: index, theme: theme)
+                cell.isSelectedCandidate = index == selected
+                cell.isHidden = false
+            } else {
+                cell.isHidden = true
+            }
+        }
+        visibleCellCount = words.count
+        layoutCandidates()
+    }
+
+    private func hideCandidates() {
+        for cell in cells.prefix(visibleCellCount) { cell.isHidden = true }
+        visibleCellCount = 0
+        scroll.contentSize = .zero
+    }
+
+    private func layoutCandidates() {
+        let height = scroll.bounds.height
+        var x: CGFloat = 0
+        for cell in cells.prefix(visibleCellCount) {
+            let width = cell.preferredWidth
+            cell.frame = CGRect(x: x, y: 0, width: width, height: height)
+            x += width + 2
+        }
+        scroll.contentSize = CGSize(width: max(x - 2, 0), height: height)
+    }
+
+    /// Scrolls just enough to show the selected candidate, as the system bar does while cycling.
+    private func scrollToSelected(_ selected: Int?) {
+        guard let selected, selected < visibleCellCount else { return }
+        let frame = cells[selected].frame.insetBy(dx: -8, dy: 0)
+        scroll.scrollRectToVisible(frame, animated: true)
     }
 
     override func layoutSubviews() {
@@ -191,11 +237,78 @@ final class CandidateBarView: UIView {
         } else {
             statusLabel.frame = CGRect(x: inset + 4, y: 0, width: max(0, trailing - inset - 4), height: bounds.height)
         }
-        scroll.frame = CGRect(x: 4, y: 3, width: trailing - 4, height: bounds.height - 6)
-        let size = stack.systemLayoutSizeFitting(
-            CGSize(width: UIView.layoutFittingCompressedSize.width, height: scroll.bounds.height),
-            withHorizontalFittingPriority: .fittingSizeLevel, verticalFittingPriority: .required)
-        stack.frame = CGRect(x: 0, y: 0, width: max(size.width, 0), height: scroll.bounds.height)
-        scroll.contentSize = stack.frame.size
+        let scrollFrame = CGRect(x: 4, y: 3, width: max(trailing - 4, 0), height: max(bounds.height - 6, 0))
+        if scroll.frame != scrollFrame {
+            scroll.frame = scrollFrame
+            layoutCandidates()
+        }
+    }
+}
+
+/// Lets a drag that starts on a candidate scroll the bar. With `delaysContentTouches` off the
+/// candidate gets the touch first, and UIScrollView by default won't take it from a control.
+private final class CandidateScrollView: UIScrollView {
+    override func touchesShouldCancel(in view: UIView) -> Bool { true }
+}
+
+/// One candidate: a label on a highlightable control. Lighter than a configured UIButton and
+/// reused between renders.
+private final class CandidateCell: UIControl {
+    private static let font = UIFont.systemFont(ofSize: 19)
+    private static let horizontalInset: CGFloat = 14
+    /// Text widths by candidate: the bar re-renders up to twice per key press (dictionary, then
+    /// Zenzai) with mostly the same words, so each is measured once.
+    private static var widths: [String: CGFloat] = [:]
+
+    private static func width(of word: String) -> CGFloat {
+        if let known = widths[word] { return known }
+        if widths.count > 4_000 { widths.removeAll(keepingCapacity: true) }
+        let width = ceil((word as NSString).size(withAttributes: [.font: font]).width)
+        widths[word] = width
+        return width
+    }
+
+    private let label = UILabel()
+    private var theme = KeyboardTheme(UITraitCollection.current)
+    private(set) var index = 0
+    private(set) var preferredWidth: CGFloat = 0
+
+    var isSelectedCandidate = false { didSet { if oldValue != isSelectedCandidate { updateBackground() } } }
+
+    override var isHighlighted: Bool { didSet { if oldValue != isHighlighted { updateBackground() } } }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        layer.cornerRadius = 8
+        label.font = Self.font
+        label.textAlignment = .center
+        // One line at full width; the bar scrolls instead of squeezing long candidates.
+        label.lineBreakMode = .byClipping
+        addSubview(label)
+        isAccessibilityElement = true
+        accessibilityTraits = .button
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func configure(word: String, index: Int, theme: KeyboardTheme) {
+        self.index = index
+        self.theme = theme
+        label.text = word
+        label.textColor = theme.candidateText
+        accessibilityLabel = word
+        accessibilityIdentifier = "candidate-\(index)"
+        preferredWidth = Self.width(of: word) + Self.horizontalInset * 2
+        updateBackground()
+        setNeedsLayout()
+    }
+
+    private func updateBackground() {
+        backgroundColor = isSelectedCandidate || isHighlighted ? theme.candidateSelected : .clear
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        label.frame = bounds.insetBy(dx: Self.horizontalInset, dy: 0)
     }
 }
