@@ -36,6 +36,9 @@ final class KeyboardViewController: UIInputViewController {
     /// False while the candidates are only kana forms shown until the converter answers.
     private var candidatesAreConverted = false
     private var conversionTask: Task<Void, Never>?
+    /// Conversion timing and composing resets, logged with the touch timing when the keyboard
+    /// closes so lag can be traced without logging on every key.
+    private var conversionStats = ConversionStats()
     private var kanaKanji: KanaKanjiEngine?
     /// Typing settings, read when the keyboard appears rather than from the shared defaults on
     /// every key press (they can only change in the app, while the keyboard is hidden).
@@ -121,6 +124,9 @@ final class KeyboardViewController: UIInputViewController {
         dictation.attach(to: root)
         applyTheme()
         applyTextTraits(force: true)
+        NotificationCenter.default.addObserver(forName: .NSExtensionHostDidEnterBackground, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.logTypingDiagnostics() }
+        }
         registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitVerticalSizeClass.self]) { (controller: KeyboardViewController, _: UITraitCollection) in
             controller.applyTheme()
             controller.view.setNeedsLayout()
@@ -173,6 +179,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        logTypingDiagnostics()
         commitComposing()
         dictation.finishIfNeeded()
         // Lets storage growth be traced to the keyboard process (WebKit capture runs elsewhere).
@@ -228,8 +235,11 @@ final class KeyboardViewController: UIInputViewController {
     /// The host commits marked text itself when the user taps elsewhere; forget our composing
     /// state then, but not for callbacks caused by our own edits.
     private func hostChangedTextIfNotOurs() {
-        guard Date().timeIntervalSince(lastOwnEdit) > 0.4 else { return }
+        let sinceOwnEdit = Date().timeIntervalSince(lastOwnEdit)
+        guard sinceOwnEdit > 0.4 else { return }
         if !composing.isEmpty {
+            conversionStats.composingResets += 1
+            if sinceOwnEdit < 2 { conversionStats.composingResetsSoonAfterEdit += 1 }
             composing = ""
             conversionTask?.cancel()
             conversionTask = nil
@@ -340,6 +350,9 @@ final class KeyboardViewController: UIInputViewController {
             if wasShowingKaomoji, case .candidates = currentBarContent { showIdleBar() }
             clearTransientMessage()
         }
+        // Written in batches: the keyboard often goes away without `viewWillDisappear` (the host
+        // app is backgrounded), so waiting for that loses the numbers.
+        if keyboardView.touchStats.touches >= 150 { logTypingDiagnostics() }
     }
 
     private func tapCharacter(keyID: String, cycle: [String]) {
@@ -482,13 +495,17 @@ final class KeyboardViewController: UIInputViewController {
         // typing pauses (次候補 runs it at once instead; see `ensureConvertedCandidates`). A key
         // arriving meanwhile cancels the wait.
         conversionTask = Task { [weak self] in
+            let started = ContinuousClock.now
             guard let quick = await engine.conversions(for: reading, leftContext: context, pass: .dictionary) else { return }
+            self?.conversionStats.record(dictionary: ContinuousClock.now - started)
             let forms = await Self.candidateForms(of: reading)
             let final = !engine.usesNeuralModel
             guard self?.showConversion(quick, forms: forms, for: reading, final: final) == true, !final else { return }
             try? await Task.sleep(for: Self.neuralIdleDelay)
             guard !Task.isCancelled else { return }
+            let neuralStarted = ContinuousClock.now
             guard let best = await engine.conversions(for: reading, leftContext: context, pass: .neural) else { return }
+            self?.conversionStats.record(neural: ContinuousClock.now - neuralStarted)
             self?.showConversion(best, forms: forms, for: reading, final: true)
         }
     }
@@ -508,6 +525,14 @@ final class KeyboardViewController: UIInputViewController {
     /// How long typing must pause before Zenzai runs. Longer than the gaps between keys in
     /// steady flicking, so the inference rarely overlaps typing.
     private static let neuralIdleDelay: Duration = .milliseconds(300)
+
+    private func logTypingDiagnostics() {
+        let touches = keyboardView.touchStats
+        guard touches.touches > 0 else { return }
+        SystemLog.info("typing", "\(touches.summary)／\(conversionStats.summary)")
+        keyboardView.resetTouchStats()
+        conversionStats = ConversionStats()
+    }
 
     @concurrent
     private nonisolated static func candidateForms(of reading: String) async -> [String] {
@@ -945,5 +970,41 @@ final class KeyboardViewController: UIInputViewController {
         SystemLog.error("dictation", "アプリを開けませんでした: \(reason)")
         outcomeHaptic.notificationOccurred(.error)
         showMessage("ホーム画面から「音声入力」アプリを開いてください", tone: .warning, duration: 8)
+    }
+}
+
+/// Conversion timing (from request to result, queueing included) and how often the composing
+/// text was dropped because the host seemed to change the text itself.
+private struct ConversionStats {
+    private var dictionaryCount = 0
+    private var dictionaryTotal: Duration = .zero
+    private var dictionaryMax: Duration = .zero
+    private var neuralCount = 0
+    private var neuralTotal: Duration = .zero
+    private var neuralMax: Duration = .zero
+    var composingResets = 0
+    /// Resets within 2 s of our own edit: likely a late host callback rather than the user.
+    var composingResetsSoonAfterEdit = 0
+
+    mutating func record(dictionary duration: Duration) {
+        dictionaryCount += 1
+        dictionaryTotal += duration
+        dictionaryMax = max(dictionaryMax, duration)
+    }
+
+    mutating func record(neural duration: Duration) {
+        neuralCount += 1
+        neuralTotal += duration
+        neuralMax = max(neuralMax, duration)
+    }
+
+    var summary: String {
+        func ms(_ duration: Duration) -> Int {
+            Int(duration.components.seconds * 1000 + duration.components.attoseconds / 1_000_000_000_000_000)
+        }
+        func average(_ total: Duration, _ count: Int) -> Int { count == 0 ? 0 : ms(total / count) }
+        return "辞書変換 \(dictionaryCount) 回（平均 \(average(dictionaryTotal, dictionaryCount)) ms、最大 \(ms(dictionaryMax)) ms）、"
+            + "Zenzai \(neuralCount) 回（平均 \(average(neuralTotal, neuralCount)) ms、最大 \(ms(neuralMax)) ms）、"
+            + "入力中の文字のリセット \(composingResets) 回（うち編集直後 \(composingResetsSoonAfterEdit) 回）"
     }
 }

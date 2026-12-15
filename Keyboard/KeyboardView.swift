@@ -50,6 +50,8 @@ final class KeyboardView: UIView {
     private let flickGuide = FlickGuideView()
     private let balloon = FlickBalloonView()
     private var trackpadActive = false
+    /// Touch timing for the typing diagnostics logged when the keyboard closes.
+    private(set) var touchStats = TouchStats()
 
     /// Labels that depend on the text field and composing state.
     var spaceTitle = "空白" { didSet { if oldValue != spaceTitle { refreshLabels() } } }
@@ -75,6 +77,8 @@ final class KeyboardView: UIView {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func resetTouchStats() { touchStats = TouchStats() }
 
     func configure(mode: KeyboardMode, showsGlobe: Bool) {
         guard mode != self.mode || showsGlobe != self.showsGlobe || keyViews.isEmpty else { return }
@@ -161,6 +165,7 @@ final class KeyboardView: UIView {
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         for touch in touches {
+            touchStats.record(latencyOf: touch)
             // Rolling over to a new key commits the keys still held, as the system keyboard does.
             // Their latest position may not have been delivered as a move yet, so read it from
             // the touch itself: a flick under way then still counts as that flick.
@@ -188,6 +193,7 @@ final class KeyboardView: UIView {
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         for touch in touches {
+            touchStats.record(latencyOf: touch)
             guard let tracker = trackers.removeValue(forKey: ObjectIdentifier(touch)) else { continue }
             if case .globe = tracker.key.spec.kind {
                 // Key views don't take touches, so this view is the one that received them;
@@ -211,6 +217,7 @@ final class KeyboardView: UIView {
             if case .globe = tracker.key.spec.kind {
                 onGlobe(self, event)
             }
+            if tracker.key.spec.isCharacter { touchStats.cancelledCharacters += 1 }
             finish(tracker, at: tracker.lastPoint, cancelled: true)
         }
     }
@@ -306,6 +313,8 @@ final class KeyboardView: UIView {
         guard !cancelled else { return }
         switch key.spec.kind {
         case .character(let id, _, let flicks, let cycle):
+            touchStats.recordCharacter(flicked: tracker.direction != nil,
+                                       distance: hypot(point.x - tracker.start.x, point.y - tracker.start.y))
             if let direction = tracker.direction {
                 onEvent(.flick(flicks[direction.index]))
             } else {
@@ -411,6 +420,42 @@ private final class TouchTracker {
         self.key = key
         self.start = start
         self.lastPoint = start
+    }
+}
+
+/// How late touches reach the keyboard, and how many key presses the system cancelled.
+struct TouchStats {
+    var touches = 0
+    var maxLatency: TimeInterval = 0
+    var lateOver50ms = 0
+    var lateOver100ms = 0
+    var cancelledCharacters = 0
+    var taps = 0
+    var flicks = 0
+    /// Taps that moved almost far enough to be flicks: a sign the flick threshold is too high.
+    var nearFlickTaps = 0
+
+    /// Time from the touch happening to this code seeing it (both on the system uptime clock).
+    mutating func record(latencyOf touch: UITouch) {
+        let latency = ProcessInfo.processInfo.systemUptime - touch.timestamp
+        touches += 1
+        maxLatency = max(maxLatency, latency)
+        if latency > 0.05 { lateOver50ms += 1 }
+        if latency > 0.1 { lateOver100ms += 1 }
+    }
+
+    mutating func recordCharacter(flicked: Bool, distance: CGFloat) {
+        if flicked {
+            flicks += 1
+        } else {
+            taps += 1
+            if distance >= 10 { nearFlickTaps += 1 }
+        }
+    }
+
+    var summary: String {
+        String(format: "タッチ %d 回（最大遅延 %.0f ms、50 ms 超 %d 回、100 ms 超 %d 回）、文字キー タップ %d 回（10 pt 以上動いたもの %d 回）・フリック %d 回、取り消された文字キー %d 回",
+               touches, maxLatency * 1000, lateOver50ms, lateOver100ms, taps, nearFlickTaps, flicks, cancelledCharacters)
     }
 }
 
