@@ -41,6 +41,17 @@
                ReferencedContainer = "container:LocalVoiceKeyboard.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "E10000000000000000000083"
+               BuildableName = "KotoduteTests.xctest"
+               BlueprintName = "KotoduteTests"
+               ReferencedContainer = "container:LocalVoiceKeyboard.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

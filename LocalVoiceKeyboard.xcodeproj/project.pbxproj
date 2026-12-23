@@ -37,6 +37,13 @@
 			remoteGlobalIDString = E10000000000000000000050;
 			remoteInfo = TranscriptionAU;
 		};
+		E10000000000000000000088 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E10000000000000000000002;
+			remoteInfo = LocalVoiceKeyboard;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -71,6 +78,7 @@
 		E10000000000000000000030 /* LocalVoiceKeyboardUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LocalVoiceKeyboardUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E10000000000000000000051 /* TranscriptionAU.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TranscriptionAU.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		E10000000000000000000074 /* llama.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = llama.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		E10000000000000000000080 /* KotoduteTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KotoduteTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -103,6 +111,14 @@
 			);
 			target = E10000000000000000000050 /* TranscriptionAU */;
 		};
+		E10000000000000000000082 /* Exceptions for "Keyboard" folder in "KotoduteTests" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				KanaTables.swift,
+				VoiceActivityDetector.swift,
+			);
+			target = E10000000000000000000083 /* KotoduteTests */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -119,6 +135,7 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				E1000000000000000000001D /* Exceptions for "Keyboard" folder in "Keyboard" target */,
+				E10000000000000000000082 /* Exceptions for "Keyboard" folder in "KotoduteTests" target */,
 			);
 			path = Keyboard;
 			sourceTree = "<group>";
@@ -139,6 +156,11 @@
 				E1000000000000000000005B /* Exceptions for "TranscriptionAU" folder in "TranscriptionAU" target */,
 			);
 			path = TranscriptionAU;
+			sourceTree = "<group>";
+		};
+		E10000000000000000000081 /* KotoduteTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = KotoduteTests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -175,6 +197,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E10000000000000000000085 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -186,6 +215,7 @@
 				E1000000000000000000001E /* Shared */,
 				E10000000000000000000059 /* TranscriptionAU */,
 				E10000000000000000000031 /* LocalVoiceKeyboardUITests */,
+				E10000000000000000000081 /* KotoduteTests */,
 				E10000000000000000000009 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -198,6 +228,7 @@
 				E10000000000000000000030 /* LocalVoiceKeyboardUITests.xctest */,
 				E10000000000000000000051 /* TranscriptionAU.appex */,
 				E10000000000000000000074 /* llama.framework */,
+				E10000000000000000000080 /* KotoduteTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -304,6 +335,27 @@
 			productReference = E10000000000000000000051 /* TranscriptionAU.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		E10000000000000000000083 /* KotoduteTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E10000000000000000000089 /* Build configuration list for PBXNativeTarget "KotoduteTests" */;
+			buildPhases = (
+				E10000000000000000000084 /* Sources */,
+				E10000000000000000000085 /* Frameworks */,
+				E10000000000000000000086 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E10000000000000000000087 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				E10000000000000000000081 /* KotoduteTests */,
+			);
+			name = KotoduteTests;
+			productName = KotoduteTests;
+			productReference = E10000000000000000000080 /* KotoduteTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -321,6 +373,10 @@
 					};
 					E10000000000000000000050 = {
 						CreatedOnToolsVersion = 27.2;
+					};
+					E10000000000000000000083 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = E10000000000000000000002;
 					};
 				};
 			};
@@ -347,6 +403,7 @@
 				E10000000000000000000003 /* Keyboard */,
 				E10000000000000000000032 /* LocalVoiceKeyboardUITests */,
 				E10000000000000000000050 /* TranscriptionAU */,
+				E10000000000000000000083 /* KotoduteTests */,
 			);
 		};
 /* End PBXProject section */
@@ -374,6 +431,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		E10000000000000000000055 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E10000000000000000000086 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -454,6 +518,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E10000000000000000000084 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -471,6 +542,11 @@
 			isa = PBXTargetDependency;
 			target = E10000000000000000000050 /* TranscriptionAU */;
 			targetProxy = E1000000000000000000005E /* PBXContainerItemProxy */;
+		};
+		E10000000000000000000087 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E10000000000000000000002 /* LocalVoiceKeyboard */;
+			targetProxy = E10000000000000000000088 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -812,6 +888,48 @@
 			};
 			name = Release;
 		};
+		E1000000000000000000008A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = J3BLP3AJRQ;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = shion.localvoicekeyboard.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LocalVoiceKeyboard.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LocalVoiceKeyboard";
+			};
+			name = Debug;
+		};
+		E1000000000000000000008B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = J3BLP3AJRQ;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = shion.localvoicekeyboard.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LocalVoiceKeyboard.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LocalVoiceKeyboard";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -856,6 +974,15 @@
 			buildConfigurations = (
 				E10000000000000000000057 /* Debug */,
 				E10000000000000000000058 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E10000000000000000000089 /* Build configuration list for PBXNativeTarget "KotoduteTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E1000000000000000000008A /* Debug */,
+				E1000000000000000000008B /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

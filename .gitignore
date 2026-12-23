@@ -5,3 +5,5 @@ Models/
 *.xcuserstate
 xcuserdata/
 scripts/install.sh
+SourcePackages/
+*.xcresult

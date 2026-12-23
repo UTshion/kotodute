@@ -74,6 +74,19 @@ Later ones start right away.
 `scripts/build-ipa.sh` builds `build/ipa/kotodute.ipa` for sideloading with AltStore Classic.
 AltStore re-signs the app with the installing person's Apple ID.
 
+### Tests
+
+The `KotoduteTests` target holds unit tests written with Swift Testing for the parts that need no device: transcript clean-up, the typing-time estimate, the kana tables, end-of-speech detection, the dashboard totals, and the model catalog.
+Run them with ⌘U in Xcode, or from the command line on a simulator:
+
+```sh
+xcodebuild test -project LocalVoiceKeyboard.xcodeproj -scheme LocalVoiceKeyboard \
+    -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:KotoduteTests
+```
+
+GitHub Actions builds the app unsigned and runs these tests on every pull request.
+A weekly job reports how far the pinned Swift packages are behind upstream.
+
 ## Models
 
 | Variant | Size | Notes |
