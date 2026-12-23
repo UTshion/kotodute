@@ -107,13 +107,16 @@ struct StatusRow: View {
     let title: String
     let detail: String
     let state: State
+    /// 0...1 while the amount of work is known; draws a bar under the detail.
+    var progress: Double?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: state.symbol)
                 .font(.title3)
                 .foregroundStyle(state.color)
-                .symbolEffect(.rotate, isActive: state == .busy)
+                .symbolEffect(.rotate, isActive: state == .busy && !reduceMotion)
                 .frame(width: 26)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -122,6 +125,13 @@ struct StatusRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                if let progress {
+                    // The detail already states the percentage to VoiceOver.
+                    ProgressView(value: progress)
+                        .animation(reduceMotion ? nil : .linear(duration: 0.3), value: progress)
+                        .padding(.top, 4)
+                        .accessibilityHidden(true)
+                }
             }
             Spacer(minLength: 0)
         }

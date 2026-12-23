@@ -115,6 +115,7 @@ struct DashboardView: View {
     private var modelCheck: SystemCheck {
         let variant = service.currentModel
         let row: (String, StatusRow.State)
+        var progress: Double?
         switch service.models.state(variant) {
         case .ready:
             row = ("使用可能", .good)
@@ -122,12 +123,13 @@ struct DashboardView: View {
             row = ("照合中", .busy)
         case .downloading(let fraction, _):
             row = ("取得中 \(Int(fraction * 100))%", .busy)
+            progress = fraction
         case .missing:
             row = ("使用不可（モデル未取得）", .bad)
         case .failed(let message):
             row = (message, .bad)
         }
-        return SystemCheck(title: "モデル", detail: row.0, state: row.1)
+        return SystemCheck(title: "モデル", detail: row.0, state: row.1, progress: progress)
     }
 
     private var keyboardDetail: String {
@@ -387,25 +389,38 @@ struct WaitBars: View {
 
 private struct SystemSummaryCard: View {
     let checks: [SystemCheck]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let issues = checks.filter { $0.state != .good }
         let worst: StatusRow.State = issues.contains { $0.state == .bad } ? .bad
             : issues.contains { $0.state == .warning } ? .warning
             : issues.isEmpty ? .good : .busy
+        let progress = checks.compactMap(\.progress).first
         Card(padding: 14) {
             HStack(spacing: 12) {
                 Image(systemName: worst.symbol)
                     .font(.title3)
                     .foregroundStyle(worst.color)
-                    .symbolEffect(.rotate, isActive: worst == .busy)
+                    .symbolEffect(.rotate, isActive: worst == .busy && !reduceMotion)
                 Text(issues.isEmpty ? "すべて正常" : issues.map(\.title).joined(separator: "・"))
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
                 Spacer(minLength: 0)
+                if let progress {
+                    Text("取得中 \(Int(progress * 100))%")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.tertiary)
+            }
+            if let progress {
+                ProgressView(value: progress)
+                    .animation(reduceMotion ? nil : .linear(duration: 0.3), value: progress)
+                    .accessibilityHidden(true)
             }
         }
         .accessibilityElement(children: .combine)
@@ -505,6 +520,8 @@ struct SystemCheck: Identifiable {
     let title: String
     let detail: String
     let state: StatusRow.State
+    /// 0...1 while something is being downloaded.
+    var progress: Double?
     var id: String { title }
 }
 

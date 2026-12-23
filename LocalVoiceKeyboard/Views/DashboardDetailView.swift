@@ -186,7 +186,7 @@ struct DashboardDetailView: View {
     @ViewBuilder private var system: some View {
         Card {
             ForEach(checks) { check in
-                StatusRow(title: check.title, detail: check.detail, state: check.state)
+                StatusRow(title: check.title, detail: check.detail, state: check.state, progress: check.progress)
                 if check.id != checks.last?.id { Divider() }
             }
             if micPermission == .undetermined {
