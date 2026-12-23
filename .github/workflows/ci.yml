@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PROJECT: LocalVoiceKeyboard.xcodeproj
+  SCHEME: LocalVoiceKeyboard
+  # Unsigned: the project's team and bundle IDs are the author's, and CI has no certificate.
+  XCODEBUILD_FLAGS: >-
+    -clonedSourcePackagesDirPath SourcePackages
+    -skipPackagePluginValidation
+    -skipMacroValidation
+    CODE_SIGNING_ALLOWED=NO
+    CODE_SIGNING_REQUIRED=NO
+    CODE_SIGN_IDENTITY=
+
+jobs:
+  build:
+    name: Build for iOS devices
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Show Xcode
+        run: xcodebuild -version
+
+      - uses: actions/cache@v4
+        with:
+          path: SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('**/Package.resolved', 'Packages/**/Package.swift') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project "$PROJECT" -scheme "$SCHEME" \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath DerivedData \
+            $XCODEBUILD_FLAGS
+
+  test:
+    name: Unit tests (iOS Simulator)
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Show Xcode
+        run: xcodebuild -version
+
+      - uses: actions/cache@v4
+        with:
+          path: SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('**/Package.resolved', 'Packages/**/Package.swift') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      - name: Pick a simulator
+        id: simulator
+        run: |
+          # The newest iPhone simulator on the newest iOS runtime installed with this Xcode.
+          udid=$(xcrun simctl list devices available --json | jq -r '
+            [.devices | to_entries[]
+              | select(.key | test("SimRuntime\\.iOS-"))
+              | (.key | capture("iOS-(?<major>[0-9]+)-(?<minor>[0-9]+)")) as $v
+              | .value[] | select(.name | startswith("iPhone"))
+              | {udid, name, major: ($v.major | tonumber), minor: ($v.minor | tonumber)}]
+            | sort_by(.major, .minor) | last | .udid // empty')
+          if [ -z "$udid" ]; then
+            echo "No iPhone simulator available" >&2
+            xcrun simctl list devices available
+            exit 1
+          fi
+          xcrun simctl list devices available | grep "$udid"
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+
+      - name: Test
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project "$PROJECT" -scheme "$SCHEME" \
+            -destination "id=${{ steps.simulator.outputs.udid }}" \
+            -only-testing:KotoduteTests \
+            -derivedDataPath DerivedData \
+            -resultBundlePath TestResults.xcresult \
+            $XCODEBUILD_FLAGS
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TestResults
+          path: TestResults.xcresult
+          retention-days: 7

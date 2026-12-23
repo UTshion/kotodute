@@ -1,0 +1,28 @@
+name: Dependencies
+
+# Weekly report of how far the pinned Swift packages are behind upstream.
+# It only writes the job summary; it changes nothing and opens nothing.
+on:
+  schedule:
+    - cron: "0 0 * * 1" # Mondays 09:00 JST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compare pins with upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "## Swift package pins"
+            echo
+            sh scripts/check-dependencies.sh
+          } | tee -a "$GITHUB_STEP_SUMMARY"
