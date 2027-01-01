@@ -32,6 +32,21 @@ struct AppLanguageTests {
         #expect(text("履歴", "en") == "History")
     }
 
+    /// iOS takes a text the Japanese table lacks from the English one, so the table has to be whole.
+    @Test func japaneseTableHoldsEveryText() {
+        func keys(_ language: String) -> Set<String> {
+            let bundle = AppLanguage.bundle(for: language)
+            // Texts with a singular and a plural are in a .stringsdict of their own.
+            let tables = ["strings", "stringsdict"].compactMap {
+                bundle.url(forResource: "Localizable", withExtension: $0)
+            }
+            return Set(tables.flatMap { (NSDictionary(contentsOf: $0) as? [String: Any] ?? [:]).keys })
+        }
+        let (japanese, english) = (keys("ja"), keys("en"))
+        #expect(english.count > 300)
+        #expect(english.subtracting(japanese).isEmpty)
+    }
+
     @Test func placeholdersAreFilledIn() {
         let (seconds, model) = (decimal(1.25, 2), "Nano")
         #expect(text("録音を終了しました（\(seconds) 秒）", "ja") == "録音を終了しました（1.25 秒）")

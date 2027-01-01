@@ -6,7 +6,9 @@ import Foundation
 /// kotodute › Language sets it by hand. That choice is stored for the app alone, so the app copies
 /// it to the app group, where the keyboard and the Audio Unit read it.
 ///
-/// Texts are written in Japanese in the code; the English is in Localizable.xcstrings.
+/// Texts are written in Japanese in the code; the English is in Localizable.xcstrings. The build
+/// setting DEVELOPMENT_LANGUAGE is English all the same: iOS falls back to it on a phone that lists
+/// neither language.
 nonisolated enum AppLanguage {
     private static let key = "chosenLanguage"
 
