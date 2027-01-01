@@ -69,7 +69,7 @@ final class KeyboardViewController: UIInputViewController {
         SystemLog.source = .keyboard
         hasDictationKey = true
         view.backgroundColor = .clear
-        SystemLog.info("keyboard", "キーボードを読み込みました（\(processMemoryMegabytes()) MB）")
+        SystemLog.info("keyboard", L("キーボードを読み込みました（\(processMemoryMegabytes()) MB）"))
 
         let root = UIView()
         root.translatesAutoresizingMaskIntoConstraints = false
@@ -183,7 +183,7 @@ final class KeyboardViewController: UIInputViewController {
         commitComposing()
         dictation.finishIfNeeded()
         // Lets storage growth be traced to the keyboard process (WebKit capture runs elsewhere).
-        SystemLog.info("disk", "キーボードの書き込み累計 \(DiskMonitor.megabytes(Int64(DiskMonitor.processBytesWritten())))")
+        SystemLog.info("disk", L("キーボードの書き込み累計 \(DiskMonitor.megabytes(Int64(DiskMonitor.processBytesWritten())))"))
     }
 
     override func viewWillLayoutSubviews() {
@@ -588,7 +588,7 @@ final class KeyboardViewController: UIInputViewController {
         let model = hasFullAccess && ConversionModel.isSupported ? ConversionModel.installedURL : nil
         let engine = KanaKanjiEngine(learningDirectory: learning, neuralModel: model)
         kanaKanji = engine
-        SystemLog.info("keyboard", "かな漢字変換を準備しました（\(model == nil ? "辞書のみ" : "Zenzai"), \(processMemoryMegabytes()) MB）")
+        SystemLog.info("keyboard", L("かな漢字変換を準備しました（\(model == nil ? L("辞書のみ") : "Zenzai"), \(processMemoryMegabytes()) MB）"))
         return engine
     }
 
@@ -698,13 +698,13 @@ final class KeyboardViewController: UIInputViewController {
     private func refreshComposingUI() {
         keyboardView.isComposing = !composing.isEmpty
         if composing.isEmpty {
-            keyboardView.spaceTitle = "空白"
+            keyboardView.spaceTitle = L("空白")
             keyboardView.returnTitle = returnKeyTitle()
             keyboardView.returnIsAccent = returnKeyIsAccent()
             if case .candidates = currentBarContent, !showingKaomoji { showIdleBar() }
         } else {
-            keyboardView.spaceTitle = "次候補"
-            keyboardView.returnTitle = "確定"
+            keyboardView.spaceTitle = L("次候補")
+            keyboardView.returnTitle = L("確定")
             keyboardView.returnIsAccent = false
             setBar(.candidates(candidateLabels, selected: selectedCandidate))
         }
@@ -712,16 +712,16 @@ final class KeyboardViewController: UIInputViewController {
 
     private func returnKeyTitle() -> String {
         switch textDocumentProxy.returnKeyType ?? .default {
-        case .go: "開く"
-        case .google, .search, .yahoo: "検索"
-        case .join: "参加"
-        case .next: "次へ"
-        case .route: "経路"
-        case .send: "送信"
-        case .done: "完了"
-        case .emergencyCall: "緊急"
-        case .continue: "続ける"
-        default: "改行"
+        case .go: L("開く")
+        case .google, .search, .yahoo: L("検索")
+        case .join: L("参加")
+        case .next: L("次へ")
+        case .route: L("経路")
+        case .send: L("送信")
+        case .done: L("完了")
+        case .emergencyCall: L("緊急")
+        case .continue: L("続ける")
+        default: L("改行")
         }
     }
 
@@ -742,11 +742,11 @@ final class KeyboardViewController: UIInputViewController {
     private func showIdleBar() {
         guard composing.isEmpty, !dictation.isBusy else { return }
         if !hasFullAccess {
-            setBar(.message("音声入力にはフルアクセスが必要です", tone: .warning, action: .openApp, actionTitle: "設定方法"))
+            setBar(.message(L("音声入力にはフルアクセスが必要です"), tone: .warning, action: .openApp, actionTitle: L("設定方法")))
             return
         }
         if let pending = DictationChannel.unclaimedResults(maxAge: 300).first {
-            setBar(.message("前回の音声入力：\(pending.text)", tone: .normal, action: .insertPending, actionTitle: "挿入"))
+            setBar(.message(L("前回の音声入力：\(pending.text)"), tone: .normal, action: .insertPending, actionTitle: L("挿入")))
             return
         }
         if let lastDictation, currentBarContent == .undo(preview: lastDictation.text) {
@@ -837,7 +837,7 @@ final class KeyboardViewController: UIInputViewController {
         case .connecting:
             livePartial = ""
             recordingPanel.setLanguage(DictationSettings.language)
-            recordingPanel.setHint(DictationSettings.autoStop ? "話し終えると自動で止まります" : "話し終えたら停止を押します")
+            recordingPanel.setHint(DictationSettings.autoStop ? L("話し終えると自動で止まります") : L("話し終えたら停止を押します"))
             recordingPanel.setPhase(.connecting)
             setRecordingPanelVisible(true)
             setBar(.live("", isFinal: false))
@@ -866,7 +866,7 @@ final class KeyboardViewController: UIInputViewController {
 
     private func insertDictation(_ text: String, sessionID: String) {
         guard !text.isEmpty else {
-            showMessage("文字にできる音声がありませんでした", tone: .normal)
+            showMessage(L("文字にできる音声がありませんでした"), tone: .normal)
             return
         }
         commitComposing()
@@ -875,7 +875,7 @@ final class KeyboardViewController: UIInputViewController {
         outcomeHaptic.notificationOccurred(.success)
         messageTask?.cancel()
         setBar(.undo(preview: text))
-        SystemLog.info("dictation", "\(text.count) 文字を挿入しました")
+        SystemLog.info("dictation", L("\(text.count) 文字を挿入しました"))
     }
 
     /// Removes the last dictated text if it is still right before the cursor (F2).
@@ -884,7 +884,7 @@ final class KeyboardViewController: UIInputViewController {
         let before = textDocumentProxy.documentContextBeforeInput ?? ""
         let probe = String(last.text.suffix(min(last.text.count, 24)))
         guard before.hasSuffix(probe) else {
-            showMessage("カーソルが移動したため取り消せません", tone: .warning)
+            showMessage(L("カーソルが移動したため取り消せません"), tone: .warning)
             lastDictation = nil
             return
         }
@@ -892,8 +892,8 @@ final class KeyboardViewController: UIInputViewController {
             for _ in last.text { textDocumentProxy.deleteBackward() }
         }
         lastDictation = nil
-        showMessage("音声入力を取り消しました", tone: .normal, duration: 2.5)
-        SystemLog.info("dictation", "音声入力を取り消しました")
+        showMessage(L("音声入力を取り消しました"), tone: .normal, duration: 2.5)
+        SystemLog.info("dictation", L("音声入力を取り消しました"))
     }
 
     private func clearUndo() {
@@ -905,32 +905,32 @@ final class KeyboardViewController: UIInputViewController {
         // A missing model is fetched by the app: open it instead of reporting the failure.
         if failure == .modelMissing {
             outcomeHaptic.notificationOccurred(.warning)
-            showMessage("音声モデルを取得するためアプリを開きます", tone: .normal, duration: 8)
-            SystemLog.notice("dictation", "モデルがないため、アプリを開いて取得します")
+            showMessage(L("音声モデルを取得するためアプリを開きます"), tone: .normal, duration: 8)
+            SystemLog.notice("dictation", L("モデルがないため、アプリを開いて取得します"))
             openContainingApp(AppGroup.downloadModelURL)
             return
         }
         outcomeHaptic.notificationOccurred(.error)
         switch failure {
         case .fullAccessOff:
-            showMessage("設定でフルアクセスをオンにしてください", tone: .warning, action: .openApp, actionTitle: "設定方法", duration: 8)
+            showMessage(L("設定でフルアクセスをオンにしてください"), tone: .warning, action: .openApp, actionTitle: L("設定方法"), duration: 8)
         case .engineUnavailable:
-            showMessage("音声認識を開始できませんでした。もう一度お試しください", tone: .error)
+            showMessage(L("音声認識を開始できませんでした。もう一度お試しください"), tone: .error)
         case .modelMissing:
-            showMessage("音声モデルがまだありません", tone: .warning, action: .openApp, actionTitle: "アプリを開く", duration: 12)
+            showMessage(L("音声モデルがまだありません"), tone: .warning, action: .openApp, actionTitle: L("アプリを開く"), duration: 12)
         case .microphone(let reason):
             let text = DictationController.isPermissionFailure(reason)
-                ? "マイクを開始できません。マイクの許可を確認してください"
-                : "マイクが止まりました。もう一度お試しください"
+                ? L("マイクを開始できません。マイクの許可を確認してください")
+                : L("マイクが止まりました。もう一度お試しください")
             showMessage(text, tone: .error)
         case .tooShort:
-            showMessage("音が短すぎます。もう一度話してください", tone: .normal)
+            showMessage(L("音が短すぎます。もう一度話してください"), tone: .normal)
         case .noSpeech:
-            showMessage("音声が聞き取れませんでした", tone: .normal)
+            showMessage(L("音声が聞き取れませんでした"), tone: .normal)
         case .recognition(let message):
             showMessage(message, tone: .error)
         case .timeout:
-            showMessage("認識が終わりませんでした。もう一度お試しください", tone: .error)
+            showMessage(L("認識が終わりませんでした。もう一度お試しください"), tone: .error)
         }
     }
 
@@ -940,7 +940,7 @@ final class KeyboardViewController: UIInputViewController {
         let next = all[(all.firstIndex(of: current).map { $0 + 1 } ?? 0) % all.count]
         DictationSettings.language = next
         recordingPanel.setLanguage(next)
-        SystemLog.info("dictation", "言語を \(next.title) に切り替えました（次回の録音から）")
+        SystemLog.info("dictation", L("言語を \(next.title) に切り替えました（次回の録音から）"))
     }
 
     // MARK: Opening the app
@@ -952,24 +952,24 @@ final class KeyboardViewController: UIInputViewController {
         // The scene expects `UIScene.OpenExternalURLOptions`; calling it through the responder
         // chain with a dictionary crashed the keyboard (iOS 26+ puts the scene in the chain).
         guard let scene = view.window?.windowScene else {
-            openContainingAppFailed("キーボードのシーンが見つかりません")
+            openContainingAppFailed(L("キーボードのシーンが見つかりません"))
             return
         }
         scene.open(target, options: nil) { [weak self] success in
             Task { @MainActor in
                 if success {
-                    SystemLog.info("dictation", "キーボードからアプリを開きました")
+                    SystemLog.info("dictation", L("キーボードからアプリを開きました"))
                 } else {
-                    self?.openContainingAppFailed("iOS がアプリを開きませんでした")
+                    self?.openContainingAppFailed(L("iOS がアプリを開きませんでした"))
                 }
             }
         }
     }
 
     private func openContainingAppFailed(_ reason: String) {
-        SystemLog.error("dictation", "アプリを開けませんでした: \(reason)")
+        SystemLog.error("dictation", L("アプリを開けませんでした: \(reason)"))
         outcomeHaptic.notificationOccurred(.error)
-        showMessage("ホーム画面から「音声入力」アプリを開いてください", tone: .warning, duration: 8)
+        showMessage(L("ホーム画面から「音声入力」アプリを開いてください"), tone: .warning, duration: 8)
     }
 }
 
@@ -1003,8 +1003,6 @@ private struct ConversionStats {
             Int(duration.components.seconds * 1000 + duration.components.attoseconds / 1_000_000_000_000_000)
         }
         func average(_ total: Duration, _ count: Int) -> Int { count == 0 ? 0 : ms(total / count) }
-        return "辞書変換 \(dictionaryCount) 回（平均 \(average(dictionaryTotal, dictionaryCount)) ms、最大 \(ms(dictionaryMax)) ms）、"
-            + "Zenzai \(neuralCount) 回（平均 \(average(neuralTotal, neuralCount)) ms、最大 \(ms(neuralMax)) ms）、"
-            + "入力中の文字のリセット \(composingResets) 回（うち編集直後 \(composingResetsSoonAfterEdit) 回）"
+        return L("辞書変換 \(dictionaryCount) 回（平均 \(average(dictionaryTotal, dictionaryCount)) ms、最大 \(ms(dictionaryMax)) ms）、Zenzai \(neuralCount) 回（平均 \(average(neuralTotal, neuralCount)) ms、最大 \(ms(neuralMax)) ms）、入力中の文字のリセット \(composingResets) 回（うち編集直後 \(composingResetsSoonAfterEdit) 回）")
     }
 }

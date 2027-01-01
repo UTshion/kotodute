@@ -105,9 +105,9 @@ struct DashboardView: View {
     private var systemChecks: [SystemCheck] {
         [
             modelCheck,
-            SystemCheck(title: "キーボード", detail: keyboardDetail,
+            SystemCheck(title: L("キーボード"), detail: keyboardDetail,
                         state: keyboardStatus?.hasFullAccess == true ? .good : .warning),
-            SystemCheck(title: "マイク", detail: micDetail,
+            SystemCheck(title: L("マイク"), detail: micDetail,
                         state: micPermission == .granted ? .good : (micPermission == .denied ? .bad : .warning)),
         ]
     }
@@ -118,30 +118,30 @@ struct DashboardView: View {
         var progress: Double?
         switch service.models.state(variant) {
         case .ready:
-            row = ("使用可能", .good)
+            row = (L("使用可能"), .good)
         case .checking:
-            row = ("照合中", .busy)
+            row = (L("照合中"), .busy)
         case .downloading(let fraction, _):
-            row = ("取得中 \(Int(fraction * 100))%", .busy)
+            row = (L("取得中 \(percent(fraction))"), .busy)
             progress = fraction
         case .missing:
-            row = ("使用不可（モデル未取得）", .bad)
+            row = (L("使用不可（モデル未取得）"), .bad)
         case .failed(let message):
             row = (message, .bad)
         }
-        return SystemCheck(title: "モデル", detail: row.0, state: row.1, progress: progress)
+        return SystemCheck(title: L("モデル"), detail: row.0, state: row.1, progress: progress)
     }
 
     private var keyboardDetail: String {
-        guard let keyboardStatus else { return "未追加" }
-        return keyboardStatus.hasFullAccess ? "フルアクセス オン" : "フルアクセス オフ"
+        guard let keyboardStatus else { return L("未追加") }
+        return keyboardStatus.hasFullAccess ? L("フルアクセス オン") : L("フルアクセス オフ")
     }
 
     private var micDetail: String {
         switch micPermission {
-        case .granted: "許可済み"
-        case .denied: "拒否"
-        default: "未許可"
+        case .granted: L("許可済み")
+        case .denied: L("拒否")
+        default: L("未許可")
         }
     }
 
@@ -150,7 +150,7 @@ struct DashboardView: View {
     private var tryItCard: some View {
         Card {
             HStack {
-                CardHeader(title: "試し書き", symbol: "keyboard")
+                CardHeader(title: L("試し書き"), symbol: "keyboard")
                 if !draft.isEmpty {
                     Button("消去") { draft = "" }
                         .font(.caption.weight(.semibold))
@@ -170,7 +170,7 @@ struct DashboardView: View {
 
     private var recentCard: some View {
         Card {
-            CardHeader(title: "最近の音声入力", symbol: "clock.arrow.circlepath")
+            CardHeader(title: L("最近の音声入力"), symbol: "clock.arrow.circlepath")
             if recent.isEmpty {
                 Text("まだありません")
                     .font(.subheadline)
@@ -195,7 +195,7 @@ private struct SavedCard: View {
 
     var body: some View {
         Card(padding: 18) {
-            CardHeader(title: "節約できた時間", symbol: "hourglass", showsChevron: true)
+            CardHeader(title: L("節約できた時間"), symbol: "hourglass", showsChevron: true)
             HStack(alignment: .bottom, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
                     CountingNumber(value: stats.savedSeconds, format: { $0.durationText },
@@ -222,8 +222,8 @@ private struct CharactersCard: View {
 
     var body: some View {
         Card(padding: 14) {
-            CardHeader(title: "文字数", symbol: "character.cursor.ibeam", showsChevron: true)
-            CountingNumber(value: Double(stats.totalCharacters), format: { Int($0).grouped }, unit: "字")
+            CardHeader(title: L("文字数"), symbol: "character.cursor.ibeam", showsChevron: true)
+            CountingNumber(value: Double(stats.totalCharacters), format: { Int($0).grouped }, unit: L("字"))
             Spacer(minLength: 0)
             // Today sits in the bottom-right corner, apart from the all-time total.
             HStack(spacing: 6) {
@@ -277,8 +277,8 @@ private struct HabitCard: View {
 
     var body: some View {
         Card(padding: 14) {
-            CardHeader(title: "連続", symbol: "flame.fill", symbolColor: Palette.reward, showsChevron: true)
-            CountingNumber(value: Double(stats.currentStreak), format: { "\(Int($0))" }, unit: "日")
+            CardHeader(title: L("連続"), symbol: "flame.fill", symbolColor: Palette.reward, showsChevron: true)
+            CountingNumber(value: Double(stats.currentStreak), format: { "\(Int($0))" }, unit: L("日"))
             Spacer(minLength: 0)
             WeekStrip(stats: stats)
         }
@@ -329,7 +329,7 @@ private struct PaceCard: View {
 
     var body: some View {
         Card(padding: 14) {
-            CardHeader(title: "話す速さ", symbol: "speedometer", showsChevron: true)
+            CardHeader(title: L("話す速さ"), symbol: "speedometer", showsChevron: true)
             if stats.speakingPace > 0 {
                 CountingNumber(value: stats.typingMultiple, format: { String(format: "×%.1f", $0) })
                 Spacer(minLength: 0)
@@ -348,9 +348,9 @@ private struct SpeedCard: View {
 
     var body: some View {
         Card(padding: 14) {
-            CardHeader(title: "待ち時間", symbol: "bolt.fill", showsChevron: true)
+            CardHeader(title: L("待ち時間"), symbol: "bolt.fill", showsChevron: true)
             if stats.averageWait > 0 {
-                CountingNumber(value: stats.recentAverageWait, format: { String(format: "%.1f", $0) }, unit: "秒")
+                CountingNumber(value: stats.recentAverageWait, format: { String(format: "%.1f", $0) }, unit: L("秒"))
                 Spacer(minLength: 0)
                 WaitBars(waits: recentWaits)
                     .frame(height: 28)
@@ -403,12 +403,12 @@ private struct SystemSummaryCard: View {
                     .font(.title3)
                     .foregroundStyle(worst.color)
                     .symbolEffect(.rotate, isActive: worst == .busy && !reduceMotion)
-                Text(issues.isEmpty ? "すべて正常" : issues.map(\.title).joined(separator: "・"))
+                Text(issues.isEmpty ? L("すべて正常") : issues.map(\.title).joined(separator: L("・")))
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 if let progress {
-                    Text("取得中 \(Int(progress * 100))%")
+                    Text("取得中 \(percent(progress))")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
@@ -457,8 +457,8 @@ struct PaceComparison: View {
     var body: some View {
         let top = max(typing, pace, 1)
         Grid(alignment: .leading, horizontalSpacing: compact ? 8 : 12, verticalSpacing: compact ? 6 : 14) {
-            track("手入力", value: typing, fraction: typing / top, style: AnyShapeStyle(.gray.opacity(0.6)))
-            track("音声", value: pace, fraction: pace / top, style: AnyShapeStyle(Palette.accent))
+            track(L("手入力"), value: typing, fraction: typing / top, style: AnyShapeStyle(.gray.opacity(0.6)))
+            track(L("音声"), value: pace, fraction: pace / top, style: AnyShapeStyle(Palette.accent))
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("手入力 毎分 \(Int(typing)) 字、音声 毎分 \(Int(pace)) 字")
@@ -497,7 +497,7 @@ struct ChangeLabel: View {
 
     var body: some View {
         let up = change >= 0
-        Label("前週比 \(up ? "+" : "−")\(Int((abs(change) * 100).rounded()))%",
+        Label("前週比 \(signedPercent(change))",
               systemImage: up ? "arrow.up.right" : "arrow.down.right")
             .font(.caption2.weight(.medium))
             .foregroundStyle(.secondary)
@@ -531,10 +531,10 @@ private struct ActivityBadge: View {
 
     var body: some View {
         let (text, symbol, color): (String, String, Color) = switch service.models.state(service.currentModel) {
-        case .ready: ("使用可能", "checkmark.circle.fill", .green)
-        case .checking: ("照合中", "arrow.triangle.2.circlepath", .blue)
-        case .downloading: ("取得中", "arrow.down.circle.fill", .blue)
-        case .missing, .failed: ("使用不可", "xmark.circle.fill", .red)
+        case .ready: (L("使用可能"), "checkmark.circle.fill", .green)
+        case .checking: (L("照合中"), "arrow.triangle.2.circlepath", .blue)
+        case .downloading: (L("取得中"), "arrow.down.circle.fill", .blue)
+        case .missing, .failed: (L("使用不可"), "xmark.circle.fill", .red)
         }
         return Label(text, systemImage: symbol)
             .font(.caption.weight(.semibold))
@@ -559,7 +559,7 @@ struct TranscriptRow: View {
             HStack(spacing: 10) {
                 Text(record.createdAt.formatted(.relative(presentation: .named)))
                 Label(record.audioSeconds.durationText, systemImage: "waveform")
-                Label(String(format: "%.1f秒", record.processingSeconds), systemImage: "bolt")
+                Label("\(decimal(record.processingSeconds, 1))秒", systemImage: "bolt")
                 Text(record.language.shortTitle)
                 if record.isFavorite {
                     Image(systemName: "star.fill").foregroundStyle(.yellow)

@@ -9,6 +9,12 @@ import Foundation
 /// 2. The extension transcribes partial audio while recording, and the rest once it finished.
 /// 3. The extension writes `Dictation/result-<id>.json`; the keyboard inserts and deletes it.
 /// Darwin notifications wake the keyboard immediately; polling is only a fallback.
+/// Why the Audio Unit returned no text: the value of `Result.error`. Only the keyboard turns it
+/// into words, so the two processes never depend on the wording.
+nonisolated enum RecognitionFailure: String, CaseIterable, Sendable {
+    case tooShort, modelMissing, modelLoad, recognition
+}
+
 nonisolated enum DictationChannel {
     static let sampleRate = 16_000
 
@@ -160,7 +166,7 @@ nonisolated final class SharedAudioWriter {
             try handle.write(contentsOf: data)
             sampleCount += samples.count
         } catch {
-            SystemLog.error("audio", "共有フォルダへの音声書き込みに失敗", error: error)
+            SystemLog.error("audio", L("共有フォルダへの音声書き込みに失敗"), error: error)
         }
     }
 

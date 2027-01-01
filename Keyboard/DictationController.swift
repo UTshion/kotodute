@@ -178,7 +178,7 @@ final class DictationController {
 
     private func captureStarted() {
         state = .recording
-        SystemLog.info("dictation", "録音を開始しました")
+        SystemLog.info("dictation", L("録音を開始しました"))
     }
 
     private func received(_ data: Data, rms: Float) {
@@ -191,10 +191,10 @@ final class DictationController {
         if autoStop {
             switch vad.process(rms: rms, duration: duration) {
             case .endOfSpeech:
-                SystemLog.info("dictation", "話し終わりを検出して自動で停止しました")
+                SystemLog.info("dictation", L("話し終わりを検出して自動で停止しました"))
                 capture.stop()
             case .noSpeech:
-                SystemLog.info("dictation", "音声が検出されないため取り消しました")
+                SystemLog.info("dictation", L("音声が検出されないため取り消しました"))
                 discard = true
                 capture.stop()
                 onFailure(.noSpeech)
@@ -203,7 +203,7 @@ final class DictationController {
             }
         }
         if Double(capturedSamples) / Double(DictationChannel.sampleRate) >= maxSeconds {
-            onNotice("5分に達したので録音を止めました")
+            onNotice(L("5分に達したので録音を止めました"))
             capture.stop()
         }
     }
@@ -224,11 +224,11 @@ final class DictationController {
         if reason != "stopped" {
             if hasSpeech {
                 // What was said before the interruption is still worth recognising.
-                SystemLog.notice("dictation", "録音が中断されたため、それまでの音声を認識します: \(reason)")
+                SystemLog.notice("dictation", L("録音が中断されたため、それまでの音声を認識します: \(reason)"))
             } else if !retriedMicrophone, !Self.isPermissionFailure(reason) {
                 retriedMicrophone = true
                 cancelSession()
-                SystemLog.notice("dictation", "録音を開始できなかったため、もう一度試します: \(reason)")
+                SystemLog.notice("dictation", L("録音を開始できなかったため、もう一度試します: \(reason)"))
                 Task { @MainActor [weak self] in
                     try? await Task.sleep(for: .milliseconds(300))
                     self?.begin()
@@ -236,7 +236,7 @@ final class DictationController {
                 return
             } else {
                 cancelSession()
-                SystemLog.error("dictation", "録音が中断されました: \(reason)")
+                SystemLog.error("dictation", L("録音が中断されました: \(reason)"))
                 onFailure(.microphone(reason))
                 return
             }
@@ -251,7 +251,7 @@ final class DictationController {
         self.session = session
         DictationChannel.writeSession(session)
         state = .waiting(sessionID: session.id)
-        SystemLog.info("dictation", String(format: "録音を終了しました（%.1f 秒）", Double(capturedSamples) / Double(DictationChannel.sampleRate)))
+        SystemLog.info("dictation", L("録音を終了しました（\(decimal(Double(capturedSamples) / Double(DictationChannel.sampleRate), 1)) 秒）"))
         waitForResult(session)
     }
 
@@ -288,7 +288,7 @@ final class DictationController {
             var restarts = 0
             if await self.engine.send(.finish, session: session) == nil {
                 restarts += 1
-                SystemLog.notice("dictation", "音声認識 AU を起動し直して認識します")
+                SystemLog.notice("dictation", L("音声認識 AU を起動し直して認識します"))
                 _ = await self.engine.send(.finish, session: session)
             }
             let started = Date()
@@ -301,19 +301,19 @@ final class DictationController {
                     lastCheck = Date()
                     if await self.engine.send(.status) == nil {
                         guard restarts < Self.allowedRestarts else {
-                            SystemLog.error("dictation", "音声認識 AU が応答しなくなりました")
+                            SystemLog.error("dictation", L("音声認識 AU が応答しなくなりました"))
                             self.state = .idle
                             self.onFailure(.engineUnavailable)
                             return
                         }
                         restarts += 1
-                        SystemLog.notice("dictation", "音声認識 AU が止まったため、起動し直して認識します（\(restarts)/\(Self.allowedRestarts)）")
+                        SystemLog.notice("dictation", L("音声認識 AU が止まったため、起動し直して認識します（\(restarts)/\(Self.allowedRestarts)）"))
                         _ = await self.engine.send(.finish, session: session)
                     }
                 }
                 // Generous: a first load after an install compiles the model (20–35 s).
                 if Date().timeIntervalSince(started) > 180 {
-                    SystemLog.error("dictation", "認識結果が 180 秒以内に届きませんでした")
+                    SystemLog.error("dictation", L("認識結果が 180 秒以内に届きませんでした"))
                     self.state = .idle
                     self.onFailure(.timeout)
                     return
@@ -344,7 +344,12 @@ final class DictationController {
         session = nil
         state = .idle
         if let error = result.error {
-            onFailure(error.contains("短すぎ") ? .tooShort : (error.contains("モデルがありません") ? .modelMissing : .recognition(error)))
+            switch RecognitionFailure(rawValue: error) {
+            case .tooShort: onFailure(.tooShort)
+            case .modelMissing: onFailure(.modelMissing)
+            case .modelLoad: onFailure(.recognition(L("モデルを読み込めませんでした。もう一度お試しください。")))
+            case .recognition, nil: onFailure(.recognition(L("認識に失敗しました。もう一度お試しください。")))
+            }
         } else {
             onResult(result.text, id)
         }

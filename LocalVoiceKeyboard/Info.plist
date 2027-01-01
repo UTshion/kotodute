@@ -2,6 +2,11 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- Shown to people who use neither Japanese nor English. The texts in the code are Japanese. -->
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>UIPrefersShowingLanguageSettings</key>
+	<true/>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

@@ -10,17 +10,17 @@ nonisolated enum DictationLanguage: String, CaseIterable, Codable, Sendable, Ide
 
     var title: String {
         switch self {
-        case .japanese: "日本語"
-        case .english: "英語"
-        case .automatic: "自動判定"
+        case .japanese: L("日本語")
+        case .english: L("英語")
+        case .automatic: L("自動判定")
         }
     }
 
     var shortTitle: String {
         switch self {
-        case .japanese: "日本語"
+        case .japanese: L("日本語")
         case .english: "EN"
-        case .automatic: "自動"
+        case .automatic: L("自動")
         }
     }
 }
@@ -34,15 +34,15 @@ nonisolated enum ModelVariant: String, CaseIterable, Codable, Sendable, Identifi
 
     var title: String {
         switch self {
-        case .nanoQ8: "Nano 標準（INT8）"
-        case .nanoF16: "Nano 高精度（FP16）"
+        case .nanoQ8: L("Nano 標準（INT8）")
+        case .nanoF16: L("Nano 高精度（FP16）")
         }
     }
 
     var summary: String {
         switch self {
-        case .nanoQ8: "約 505 MB。速く、メモリが少なくて済みます。"
-        case .nanoF16: "約 885 MB。エンコーダを量子化しない版です。精度はわずかに上がり、メモリと読み込み時間が増えます。"
+        case .nanoQ8: L("約 505 MB。速く、メモリが少なくて済みます。")
+        case .nanoF16: L("約 885 MB。エンコーダを量子化しない版です。精度はわずかに上がり、メモリと読み込み時間が増えます。")
         }
     }
 }

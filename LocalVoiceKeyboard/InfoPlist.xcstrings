@@ -1,0 +1,23 @@
+{
+  "sourceLanguage" : "ja",
+  "strings" : {
+    "NSMicrophoneUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The dictation keyboard uses the microphone to turn what you say into text, on this device only. Audio never leaves the device."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音声入力キーボードが、話した内容をこの端末の中だけで文字にするためにマイクを使います。音声は端末の外へ送りません。"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

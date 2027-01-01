@@ -31,12 +31,12 @@ struct DashboardDetailView: View {
 
     private var title: String {
         switch detail {
-        case .saved: "節約できた時間"
-        case .characters: "文字数"
-        case .habit: "連続"
-        case .pace: "話す速さ"
-        case .speed: "待ち時間"
-        case .system: "システム"
+        case .saved: L("節約できた時間")
+        case .characters: L("文字数")
+        case .habit: L("連続")
+        case .pace: L("話す速さ")
+        case .speed: L("待ち時間")
+        case .system: L("システム")
         }
     }
 
@@ -45,17 +45,17 @@ struct DashboardDetailView: View {
         let words = Int(TypingEstimate.englishWordsPerMinute)
         return switch detail {
         case .saved:
-            "同じ文を手入力したときの時間から、話した時間を引いた推定です。日本語は読みのかなを毎分 \(kana) 字のフリック入力、英語は毎分 \(words) 語として数えます。どちらもスマートフォンでの平均的な速さです。履歴を削除しても変わりません。"
+            L("同じ文を手入力したときの時間から、話した時間を引いた推定です。日本語は読みのかなを毎分 \(kana) 字のフリック入力、英語は毎分 \(words) 語として数えます。どちらもスマートフォンでの平均的な速さです。履歴を削除しても変わりません。")
         case .characters:
-            "空白を除いた文字数です。今日のリングは、直近 7 日の 1 日あたりの量に近づくと満ちます。"
+            L("空白を除いた文字数です。今日のリングは、直近 7 日の 1 日あたりの量に近づくと満ちます。")
         case .habit:
-            "音声入力した日が続いた日数です。今日まだ使っていなくても、昨日まで続いていれば途切れません。カレンダーは日本時間で、色が濃いほど多く入力した日です。日付をタップすると、その日の記録が出ます。"
+            L("音声入力した日が続いた日数です。今日まだ使っていなくても、昨日まで続いていれば途切れません。カレンダーは日本時間で、色が濃いほど多く入力した日です。日付をタップすると、その日の記録が出ます。")
         case .pace:
-            "同じ文を手入力する時間の何倍の速さで入力できたかです。手入力は日本語を毎分 \(kana) かな、英語を毎分 \(words) 語として、文ごとに数えています。"
+            L("同じ文を手入力する時間の何倍の速さで入力できたかです。手入力は日本語を毎分 \(kana) かな、英語を毎分 \(words) 語として、文ごとに数えています。")
         case .speed:
-            "録音を止めてから文字が入るまでの時間です。処理速度は音声の長さ ÷ 待ち時間。点線は全期間の平均です。"
+            L("録音を止めてから文字が入るまでの時間です。処理速度は音声の長さ ÷ 待ち時間。点線は全期間の平均です。")
         case .system:
-            "音声はキーボードの中で文字にするので、アプリを開いておく必要はありません。モデルがないときは、キーボードのマイクを押すと自動でアプリを開いて取得します。直せなかったときだけエラーが出ます。"
+            L("音声はキーボードの中で文字にするので、アプリを開いておく必要はありません。モデルがないときは、キーボードのマイクを押すと自動でアプリを開いて取得します。直せなかったときだけエラーが出ます。")
         }
     }
 
@@ -75,13 +75,13 @@ struct DashboardDetailView: View {
     @ViewBuilder private var saved: some View {
         Headline(value: stats.savedSeconds, format: { $0.durationText })
         FactRow(facts: [
-            ("7 日間", stats.total(\.savedSeconds, lastDays: 7).durationText),
-            ("1 日平均", stats.activeDays > 0 ? (stats.savedSeconds / Double(stats.activeDays)).durationText : "–"),
-            ("話した時間", stats.totalAudioSeconds.durationText),
+            (L("7 日間"), stats.total(\.savedSeconds, lastDays: 7).durationText),
+            (L("1 日平均"), stats.activeDays > 0 ? (stats.savedSeconds / Double(stats.activeDays)).durationText : "–"),
+            (L("話した時間"), stats.totalAudioSeconds.durationText),
         ])
         Card {
-            CardHeader(title: "日ごと（分）", symbol: "chart.bar.fill")
-            DailyBars(days: stats.days, value: { $0.savedSeconds / 60 }, unit: "分", format: { String(format: "%.1f", $0) })
+            CardHeader(title: L("日ごと（分）"), symbol: "chart.bar.fill")
+            DailyBars(days: stats.days, value: { $0.savedSeconds / 60 }, unit: L("分"), format: { String(format: "%.1f", $0) })
         }
     }
 
@@ -89,28 +89,28 @@ struct DashboardDetailView: View {
 
     @ViewBuilder private var characters: some View {
         HStack(alignment: .center) {
-            Headline(value: Double(stats.totalCharacters), format: { Int($0).grouped }, unit: "字")
+            Headline(value: Double(stats.totalCharacters), format: { Int($0).grouped }, unit: L("字"))
             Spacer()
             TodayRing(progress: stats.todayProgress)
                 .frame(width: 44, height: 44)
         }
         FactRow(facts: [
-            ("今日", "\(stats.todayCharacters.grouped) 字"),
-            ("7 日間", "\(stats.characters(lastDays: 7).grouped) 字"),
-            ("35 日間", "\(stats.characters(lastDays: DashboardStats.dayCount).grouped) 字"),
+            (L("今日"), L("\(stats.todayCharacters.grouped) 字")),
+            (L("7 日間"), L("\(stats.characters(lastDays: 7).grouped) 字")),
+            (L("35 日間"), L("\(stats.characters(lastDays: DashboardStats.dayCount).grouped) 字")),
         ])
         Card {
-            CardHeader(title: "日ごと", symbol: "chart.bar.fill",
-                       trailing: stats.weeklyChange.map { "前週比 \($0 >= 0 ? "+" : "−")\(Int((abs($0) * 100).rounded()))%" })
-            DailyBars(days: stats.days, value: { Double($0.characters) }, unit: "字", format: { Int($0).grouped })
+            CardHeader(title: L("日ごと"), symbol: "chart.bar.fill",
+                       trailing: stats.weeklyChange.map { L("前週比 \(signedPercent($0))") })
+            DailyBars(days: stats.days, value: { Double($0.characters) }, unit: L("字"), format: { Int($0).grouped })
         }
         Card {
             FactList(facts: [
-                ("入力した日", "\(stats.activeDays) 日"),
-                ("回数", "\(stats.totalSessions.grouped) 回"),
-                ("1 日平均", stats.activeDays > 0 ? "\((stats.totalCharacters / stats.activeDays).grouped) 字" : "–"),
-                ("1 回あたり", stats.totalSessions > 0 ? "\((stats.totalCharacters / stats.totalSessions).grouped) 字" : "–"),
-                ("最多の日", stats.bestDay.map { "\($0.date.formatted(.dateTime.month().day()))・\($0.characters.grouped) 字" } ?? "–"),
+                (L("入力した日"), L("\(stats.activeDays) 日")),
+                (L("回数"), L("\(stats.totalSessions.grouped) 回")),
+                (L("1 日平均"), stats.activeDays > 0 ? L("\((stats.totalCharacters / stats.activeDays).grouped) 字") : "–"),
+                (L("1 回あたり"), stats.totalSessions > 0 ? L("\((stats.totalCharacters / stats.totalSessions).grouped) 字") : "–"),
+                (L("最多の日"), stats.bestDay.map { L("\($0.date.formatted(.dateTime.month().day()))・\($0.characters.grouped) 字") } ?? "–"),
             ])
         }
     }
@@ -119,7 +119,7 @@ struct DashboardDetailView: View {
 
     @ViewBuilder private var habit: some View {
         HStack(alignment: .firstTextBaseline) {
-            Headline(value: Double(stats.currentStreak), format: { "\(Int($0))" }, unit: "日")
+            Headline(value: Double(stats.currentStreak), format: { "\(Int($0))" }, unit: L("日"))
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
                 Text("最長").font(.caption).foregroundStyle(.secondary)
@@ -130,8 +130,8 @@ struct DashboardDetailView: View {
             MonthCalendar(stats: stats)
         }
         Card {
-            CardHeader(title: "時間帯", symbol: "clock.fill",
-                       trailing: stats.busiestHour.map { "最多 \($0) 時台" })
+            CardHeader(title: L("時間帯"), symbol: "clock.fill",
+                       trailing: stats.busiestHour.map { L("最多 \($0) 時台") })
             HourlyBars(hourly: stats.hourly)
         }
     }
@@ -149,14 +149,14 @@ struct DashboardDetailView: View {
             Headline(value: 0, format: { _ in "–" })
         }
         Card {
-            CardHeader(title: "日ごと（字/分）", symbol: "chart.xyaxis.line")
-            DailyLine(days: stats.days, value: \.pace, unit: "字/分", format: { "\(Int($0))" })
+            CardHeader(title: L("日ごと（字/分）"), symbol: "chart.xyaxis.line")
+            DailyLine(days: stats.days, value: \.pace, unit: L("字/分"), format: { "\(Int($0))" })
         }
         Card {
             FactList(facts: [
-                ("話した時間", stats.totalAudioSeconds.durationText),
-                ("1 回の長さ", stats.totalSessions > 0 ? (stats.totalAudioSeconds / Double(stats.totalSessions)).durationText : "–"),
-                ("最長の録音", stats.longestRecording.durationText),
+                (L("話した時間"), stats.totalAudioSeconds.durationText),
+                (L("1 回の長さ"), stats.totalSessions > 0 ? (stats.totalAudioSeconds / Double(stats.totalSessions)).durationText : "–"),
+                (L("最長の録音"), stats.longestRecording.durationText),
             ])
         }
     }
@@ -165,18 +165,18 @@ struct DashboardDetailView: View {
 
     @ViewBuilder private var speed: some View {
         if stats.averageWait > 0 {
-            Headline(value: stats.recentAverageWait, format: { String(format: "%.2f", $0) }, unit: "秒")
+            Headline(value: stats.recentAverageWait, format: { String(format: "%.2f", $0) }, unit: L("秒"))
         } else {
             Headline(value: 0, format: { _ in "–" })
         }
         FactRow(facts: [
-            ("全期間", stats.averageWait > 0 ? String(format: "%.2f 秒", stats.averageWait) : "–"),
-            ("処理速度", stats.speedFactor > 0 ? String(format: "%.0f 倍速", stats.speedFactor) : "–"),
-            ("最長", stats.days.map(\.longestWait).max().map { $0 > 0 ? String(format: "%.1f 秒", $0) : "–" } ?? "–"),
+            (L("全期間"), stats.averageWait > 0 ? L("\(decimal(stats.averageWait, 2)) 秒") : "–"),
+            (L("処理速度"), stats.speedFactor > 0 ? L("\(decimal(stats.speedFactor, 0)) 倍速") : "–"),
+            (L("最長"), stats.days.map(\.longestWait).max().map { $0 > 0 ? L("\(decimal($0, 1)) 秒") : "–" } ?? "–"),
         ])
         Card {
-            CardHeader(title: "日ごと（秒）", symbol: "chart.xyaxis.line")
-            DailyLine(days: stats.days, value: \.averageWait, unit: "秒", format: { String(format: "%.2f", $0) },
+            CardHeader(title: L("日ごと（秒）"), symbol: "chart.xyaxis.line")
+            DailyLine(days: stats.days, value: \.averageWait, unit: L("秒"), format: { String(format: "%.2f", $0) },
                       reference: stats.averageWait > 0 ? stats.averageWait : nil)
         }
     }
@@ -287,12 +287,12 @@ struct DayCallout: View {
                     .foregroundStyle(.secondary)
             } else {
                 Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 3) {
-                    row("文字数", "\(day.characters.grouped) 字")
-                    row("回数", "\(day.sessions) 回")
-                    row("話した時間", day.audioSeconds.durationText)
-                    row("節約", day.savedSeconds.durationText)
+                    row(L("文字数"), L("\(day.characters.grouped) 字"))
+                    row(L("回数"), L("\(day.sessions) 回"))
+                    row(L("話した時間"), day.audioSeconds.durationText)
+                    row(L("節約"), day.savedSeconds.durationText)
                     if let wait = day.averageWait {
-                        row("待ち時間", String(format: "%.1f 秒", wait))
+                        row(L("待ち時間"), L("\(decimal(wait, 1)) 秒"))
                     }
                 }
             }

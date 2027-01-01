@@ -21,6 +21,7 @@ No audio or text ever leaves the phone.
 - **A native-feeling flick keyboard**: modelled on the system kana keyboard, with a Liquid Glass flick guide.
 - **Dashboard**: time saved against typing, characters, streaks with a month calendar, speaking pace, and wait times.
   Totals are kept separately from history, so deleting history leaves the stats unchanged.
+- **Japanese and English**: the app and the keyboard follow the language of the iPhone, or the one you choose for kotodute in Settings.
 - **History and diagnostics**: searchable history kept on the device only, a system log, and a storage monitor.
 
 ## How it works
@@ -69,6 +70,16 @@ Keyboard extension ──hosts──▶ Transcription AU extension (out of proce
 The first dictation after an install or update waits about 20 seconds while Core ML compiles the model.
 Later ones start right away.
 
+### Language of the app
+
+The app, the keyboard, messages and the system log are in Japanese or English.
+iOS decides from the order of languages in **Settings › General › Language & Region**; a phone that lists neither gets English.
+To choose one for kotodute alone, use **Settings › Apps › kotodute › Language**, then open kotodute once so the keyboard gets the choice.
+The language you dictate in is a separate setting, inside the app.
+
+> **日本語：** 画面の言語は iPhone の言語設定に合わせて、日本語か英語になります。
+> kotodute だけ変えたいときは「設定 › アプリ › kotodute › 言語」で選び、kotodute を一度開いてください（キーボードにも反映されます）。
+
 ### Sideloading with AltStore
 
 `scripts/build-ipa.sh` builds `build/ipa/kotodute.ipa` for sideloading with AltStore Classic.
@@ -83,6 +94,9 @@ Run them with ⌘U in Xcode, or from the command line on a simulator:
 xcodebuild test -project LocalVoiceKeyboard.xcodeproj -scheme LocalVoiceKeyboard \
     -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:KotoduteTests
 ```
+
+Texts are written in Japanese in the code, as `Text("…")` or `L("…")`, with the English in `Shared/Localizable.xcstrings`.
+`python3 scripts/check-localization.py` lists texts that lack their English.
 
 GitHub Actions builds the app unsigned and runs these tests on every pull request.
 A weekly job reports how far the pinned Swift packages are behind upstream.

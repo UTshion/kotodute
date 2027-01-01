@@ -5,6 +5,9 @@ import XCTest
 /// 「明日の朝は七時に起きます。」 near the phone.
 @MainActor
 final class KeyboardUITests: XCTestCase {
+    /// The tests look keys and buttons up by their Japanese names, whatever the phone is set to.
+    private static let inJapanese = ["-AppleLanguages", "(ja)"]
+
     override func setUp() {
         continueAfterFailure = false
         XCUIApplication().terminate()
@@ -216,6 +219,7 @@ final class KeyboardUITests: XCTestCase {
 
     func testDashboardAndSettingsShowGuidance() {
         let app = XCUIApplication()
+        app.launchArguments += Self.inJapanese
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["serviceActivity"].waitForExistence(timeout: 10))
         app.tabBars.buttons["設定"].tap()
@@ -265,6 +269,7 @@ final class KeyboardUITests: XCTestCase {
     /// Downloads the standard model from Settings and waits for verification.
     func testDownloadStandardModel() {
         let app = XCUIApplication()
+        app.launchArguments += Self.inJapanese
         app.launch()
         app.tabBars.buttons["設定"].tap()
         let download = app.buttons["download-q8"]
@@ -278,6 +283,7 @@ final class KeyboardUITests: XCTestCase {
     /// Prints the newest system log entries to the test console for diagnosis.
     func testDumpSystemLog() {
         let app = XCUIApplication()
+        app.launchArguments += Self.inJapanese
         app.launch()
         app.tabBars.buttons["設定"].tap()
         let link = app.buttons["システムログ"]
@@ -313,6 +319,7 @@ final class KeyboardUITests: XCTestCase {
 
     private func launchWithKeyboard(waitForModel: Bool = false) -> (XCUIApplication, XCUIElement) {
         let app = XCUIApplication()
+        app.launchArguments += Self.inJapanese
         app.launch()
         if waitForModel {
             // The model must be on the device; the keyboard's extension loads it itself.

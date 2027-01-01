@@ -45,7 +45,7 @@ final class RecordingPanelView: UIView {
         hintLabel.adjustsFontSizeToFitWidth = true
         hintLabel.minimumScaleFactor = 0.8
 
-        stopButton.accessibilityLabel = "停止"
+        stopButton.accessibilityLabel = L("停止")
         stopButton.accessibilityIdentifier = "stopRecording"
         stopButton.addAction(UIAction { [weak self] _ in self?.onStop() }, for: .touchUpInside)
         stopGlyph.isUserInteractionEnabled = false
@@ -54,7 +54,7 @@ final class RecordingPanelView: UIView {
         stopButton.addSubview(stopGlyph)
 
         cancelButton.setImage(UIImage(systemName: "xmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold)), for: .normal)
-        cancelButton.accessibilityLabel = "取り消し"
+        cancelButton.accessibilityLabel = L("取り消し")
         cancelButton.accessibilityIdentifier = "cancelRecording"
         cancelButton.layer.cornerRadius = 24
         cancelButton.addAction(UIAction { [weak self] _ in self?.onCancel() }, for: .touchUpInside)
@@ -84,7 +84,7 @@ final class RecordingPanelView: UIView {
 
     func setLanguage(_ language: DictationLanguage) {
         languageButton.setTitle(language.shortTitle, for: .normal)
-        languageButton.accessibilityLabel = "言語 \(language.title)"
+        languageButton.accessibilityLabel = L("言語 \(language.title)")
     }
 
     func setHint(_ text: String) {
@@ -97,7 +97,7 @@ final class RecordingPanelView: UIView {
         case .connecting:
             startedAt = nil
             waveform.reset()
-            timeLabel.text = "準備中…"
+            timeLabel.text = L("準備中…")
         case .recording:
             if startedAt == nil {
                 startedAt = Date()
@@ -110,7 +110,7 @@ final class RecordingPanelView: UIView {
         case .finishing:
             clock?.invalidate()
             clock = nil
-            timeLabel.text = "文字にしています…"
+            timeLabel.text = L("文字にしています…")
         }
         if phase != .recording, !UIAccessibility.isReduceMotionEnabled {
             spinner.startAnimating()

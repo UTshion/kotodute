@@ -48,7 +48,7 @@ nonisolated final class TranscriptionAUClient: @unchecked Sendable {
         message[Key.command] = command.rawValue
         guard let reply = channel?.callAudioUnit?(message), !reply.isEmpty else {
             // No answer: the process is gone. Drop it so the next message starts a new one.
-            SystemLog.notice("au-client", "音声認識 AU が応答しません（\(command.rawValue)）")
+            SystemLog.notice("au-client", L("音声認識 AU が応答しません（\(command.rawValue)）"))
             channel = nil
             audioUnit = nil
             return nil
@@ -63,7 +63,7 @@ nonisolated final class TranscriptionAUClient: @unchecked Sendable {
         let discoveryDeadline = Date().addingTimeInterval(3)
         while AVAudioUnitComponentManager.shared().components(matching: description).isEmpty {
             guard Date() < discoveryDeadline else {
-                SystemLog.error("au-client", "音声認識 AU が見つかりません（未登録、または権限がない）")
+                SystemLog.error("au-client", L("音声認識 AU が見つかりません（未登録、または権限がない）"))
                 return false
             }
             Thread.sleep(forTimeInterval: 0.05)
@@ -78,12 +78,12 @@ nonisolated final class TranscriptionAUClient: @unchecked Sendable {
             done.signal()
         }
         guard done.wait(timeout: .now() + 10) == .success, let unit else {
-            SystemLog.error("au-client", "音声認識 AU を起動できません: \(failure.map { SystemLog.describe($0) } ?? "タイムアウト")")
+            SystemLog.error("au-client", L("音声認識 AU を起動できません: \(failure.map { SystemLog.describe($0) } ?? L("タイムアウト"))"))
             return false
         }
         audioUnit = unit
         channel = unit.auAudioUnit.messageChannel(for: TranscriptionAUContract.messageChannelName)
-        SystemLog.info("au-client", String(format: "音声認識 AU に接続しました（%.2f 秒）", Date().timeIntervalSince(started)))
+        SystemLog.info("au-client", L("音声認識 AU に接続しました（\(decimal(Date().timeIntervalSince(started), 2)) 秒）"))
         return true
     }
 }

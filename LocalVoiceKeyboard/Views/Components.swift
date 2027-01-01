@@ -143,9 +143,10 @@ extension Double {
     /// "1時間12分" / "4分" / "38秒".
     var durationText: String {
         let seconds = Int(self.rounded())
-        if seconds >= 3600 { return "\(seconds / 3600)時間\((seconds % 3600) / 60)分" }
-        if seconds >= 60 { return "\(seconds / 60)分\(seconds % 60 > 0 ? "\(seconds % 60)秒" : "")" }
-        return "\(seconds)秒"
+        if seconds >= 3600 { return L("\(seconds / 3600)時間\((seconds % 3600) / 60)分") }
+        if seconds >= 60, seconds % 60 > 0 { return L("\(seconds / 60)分\(seconds % 60)秒") }
+        if seconds >= 60 { return L("\(seconds / 60)分") }
+        return L("\(seconds)秒")
     }
 }
 
@@ -153,6 +154,12 @@ extension Int {
     /// Grouped number, e.g. 12,345.
     var grouped: String { formatted(.number.grouping(.automatic)) }
 }
+
+/// "42%"
+func percent(_ share: Double) -> String { "\(Int(share * 100))%" }
+
+/// "+12%" / "−8%"
+func signedPercent(_ change: Double) -> String { "\(change >= 0 ? "+" : "−")\(Int((abs(change) * 100).rounded()))%" }
 
 /// An ⓘ button: explanations stay out of the way until asked for.
 struct InfoButton: View {
@@ -180,10 +187,15 @@ struct InfoButton: View {
 
 extension InfoButton {
     /// Puts each sentence on its own line so an explanation reads as a short list.
+    /// English sentences end in ". ", and the space becomes the line break.
     static func oneSentencePerLine(_ text: String) -> String {
         var result = ""
         let characters = Array(text)
         for (index, character) in characters.enumerated() {
+            if character == " ", index > 0, characters[index - 1] == "." {
+                result.append("\n")
+                continue
+            }
             result.append(character)
             let next = index + 1 < characters.count ? characters[index + 1] : nil
             // Break after a full stop, unless a closing bracket belongs to the same sentence.

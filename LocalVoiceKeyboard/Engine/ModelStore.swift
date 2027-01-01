@@ -33,7 +33,7 @@ final class ModelStore {
 
     func refresh(_ variant: ModelVariant) async {
         guard let directory = ModelCatalog.directory(for: variant) else {
-            states[variant] = .failed("共有フォルダがありません。")
+            states[variant] = .failed(L("共有フォルダがありません。"))
             return
         }
         if case .downloading = state(variant) { return }
@@ -46,13 +46,13 @@ final class ModelStore {
     func download(_ variant: ModelVariant) async {
         if case .downloading = state(variant) { return }
         guard let directory = ModelCatalog.directory(for: variant) else {
-            states[variant] = .failed("共有フォルダがありません。")
+            states[variant] = .failed(L("共有フォルダがありません。"))
             return
         }
         let files = ModelCatalog.files(for: variant)
         let total = Double(ModelCatalog.totalBytes(for: variant))
         var done: Double = 0
-        SystemLog.info("model", "\(variant.title) の取得を開始")
+        SystemLog.info("model", L("\(variant.title) の取得を開始"))
         do {
             for file in files {
                 let fileStart = done
@@ -66,10 +66,10 @@ final class ModelStore {
             Self.recordVerified(directory, variant: variant)
             states[variant] = .ready
             diskUsage[variant] = Self.size(of: directory)
-            SystemLog.notice("model", "\(variant.title) を取得して照合しました")
+            SystemLog.notice("model", L("\(variant.title) を取得して照合しました"))
         } catch {
-            states[variant] = .failed("取得に失敗しました。再試行できます。")
-            SystemLog.error("model", "\(variant.title) の取得に失敗", error: error)
+            states[variant] = .failed(L("取得に失敗しました。再試行できます。"))
+            SystemLog.error("model", L("\(variant.title) の取得に失敗"), error: error)
         }
     }
 
@@ -78,7 +78,7 @@ final class ModelStore {
         try? FileManager.default.removeItem(at: directory)
         states[variant] = .missing
         diskUsage[variant] = 0
-        SystemLog.notice("model", "\(variant.title) を削除しました")
+        SystemLog.notice("model", L("\(variant.title) を削除しました"))
     }
 
     // MARK: Download
@@ -111,7 +111,7 @@ final class ModelStore {
         let digest = try await Task.detached { try ModelCatalog.sha256(of: temporary) }.value
         guard digest == file.sha256 else {
             try? FileManager.default.removeItem(at: temporary)
-            throw URLError(.cannotDecodeRawData, userInfo: [NSLocalizedDescriptionKey: "SHA-256 不一致: \(file.path)"])
+            throw URLError(.cannotDecodeRawData, userInfo: [NSLocalizedDescriptionKey: L("SHA-256 不一致: \(file.path)")])
         }
         try? FileManager.default.removeItem(at: destination)
         try FileManager.default.moveItem(at: temporary, to: destination)
@@ -161,7 +161,7 @@ final class ModelStore {
         guard FileManager.default.fileExists(atPath: source.path) else { return }
         let ok = await Task.detached { Self.verify(source, variant: variant, useCache: false) }.value
         guard ok else {
-            SystemLog.notice("model", "書類フォルダの \(variant.rawValue) は照合できないため使いません")
+            SystemLog.notice("model", L("書類フォルダの \(variant.rawValue) は照合できないため使いません"))
             return
         }
         states[variant] = .checking
@@ -177,9 +177,9 @@ final class ModelStore {
             }
         }.value
         if let error {
-            SystemLog.error("model", "書類フォルダからの移動に失敗: \(error)")
+            SystemLog.error("model", L("書類フォルダからの移動に失敗: \(error)"))
         } else {
-            SystemLog.notice("model", "書類フォルダから \(variant.rawValue) を移しました")
+            SystemLog.notice("model", L("書類フォルダから \(variant.rawValue) を移しました"))
         }
     }
 

@@ -28,9 +28,9 @@ struct HistoryView: View {
             List {
                 if filtered.isEmpty {
                     ContentUnavailableView(
-                        search.isEmpty ? "履歴はまだありません" : "見つかりません",
+                        search.isEmpty ? L("履歴はまだありません") : L("見つかりません"),
                         systemImage: search.isEmpty ? "text.bubble" : "magnifyingglass",
-                        description: Text(search.isEmpty ? InfoButton.oneSentencePerLine("キーボードで音声入力すると、ここに残ります。履歴はこの端末の中だけに保存されます。") : "「\(search)」を含む記録はありません。")
+                        description: Text(search.isEmpty ? InfoButton.oneSentencePerLine(L("キーボードで音声入力すると、ここに残ります。履歴はこの端末の中だけに保存されます。")) : L("「\(search)」を含む記録はありません。"))
                     )
                     .listRowBackground(Color.clear)
                 }
@@ -53,7 +53,7 @@ struct HistoryView: View {
                                 Button {
                                     record.isFavorite.toggle()
                                 } label: {
-                                    Label(record.isFavorite ? "お気に入り解除" : "お気に入り", systemImage: "star")
+                                    Label(record.isFavorite ? L("お気に入り解除") : L("お気に入り"), systemImage: "star")
                                 }
                                 .tint(.yellow)
                             }
@@ -89,7 +89,7 @@ struct HistoryView: View {
             .confirmationDialog("履歴をすべて削除しますか？", isPresented: $confirmClear, titleVisibility: .visible) {
                 Button("すべて削除", role: .destructive) {
                     try? context.delete(model: TranscriptRecord.self)
-                    SystemLog.notice("history", "履歴をすべて削除しました")
+                    SystemLog.notice("history", L("履歴をすべて削除しました"))
                 }
             } message: {
                 Text("ダッシュボードの集計は残ります。")
@@ -109,7 +109,7 @@ struct TranscriptDetailView: View {
             Section("入力した文章") {
                 Text(record.text)
                     .textSelection(.enabled)
-                Button(copied ? "コピーしました" : "コピー", systemImage: copied ? "checkmark" : "doc.on.doc") {
+                Button(copied ? L("コピーしました") : L("コピー"), systemImage: copied ? "checkmark" : "doc.on.doc") {
                     UIPasteboard.general.string = record.text
                     copied = true
                 }
@@ -121,15 +121,15 @@ struct TranscriptDetailView: View {
                         .foregroundStyle(.secondary)
                         .textSelection(.enabled)
                 } header: {
-                    InfoHeader(title: "後処理の前", info: "フィラーの除去と置換辞書を適用する前の、モデルの出力です。")
+                    InfoHeader(title: L("後処理の前"), info: L("フィラーの除去と置換辞書を適用する前の、モデルの出力です。"))
                 }
             }
             Section("詳細") {
                 LabeledContent("日時", value: record.createdAt.formatted(date: .abbreviated, time: .shortened))
                 LabeledContent("話した時間", value: record.audioSeconds.durationText)
-                LabeledContent("認識にかかった時間", value: String(format: "%.2f 秒", record.processingSeconds))
-                LabeledContent("速さ", value: String(format: "%.0f 倍速", record.speedFactor))
-                LabeledContent("文字数", value: "\(record.characterCount) 字")
+                LabeledContent("認識にかかった時間", value: L("\(decimal(record.processingSeconds, 2)) 秒"))
+                LabeledContent("速さ", value: L("\(decimal(record.speedFactor, 0)) 倍速"))
+                LabeledContent("文字数", value: L("\(record.characterCount) 字"))
                 LabeledContent("言語", value: record.language.title)
                 LabeledContent("モデル", value: record.model.title)
             }

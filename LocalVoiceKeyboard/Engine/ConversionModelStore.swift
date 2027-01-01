@@ -10,7 +10,7 @@ enum ConversionModelStore {
 
     static func ensureInstalled() async {
         guard needsInstall, let destination = ConversionModel.fileURL else { return }
-        SystemLog.info("conversion", "変換モデルの取得を開始")
+        SystemLog.info("conversion", L("変換モデルの取得を開始"))
         do {
             let (temporary, response) = try await URLSession.shared.download(from: ConversionModel.remoteURL)
             defer { try? FileManager.default.removeItem(at: temporary) }
@@ -19,14 +19,14 @@ enum ConversionModelStore {
             }
             let digest = try await Task.detached { try ModelCatalog.sha256(of: temporary) }.value
             guard digest == ConversionModel.sha256 else {
-                SystemLog.error("conversion", "変換モデルを照合できないため使いません")
+                SystemLog.error("conversion", L("変換モデルを照合できないため使いません"))
                 return
             }
             try? FileManager.default.removeItem(at: destination)
             try FileManager.default.moveItem(at: temporary, to: destination)
-            SystemLog.notice("conversion", "変換モデルを取得しました")
+            SystemLog.notice("conversion", L("変換モデルを取得しました"))
         } catch {
-            SystemLog.error("conversion", "変換モデルを取得できません", error: error)
+            SystemLog.error("conversion", L("変換モデルを取得できません"), error: error)
         }
     }
 }

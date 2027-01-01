@@ -30,7 +30,7 @@ final class DictationService {
         UsageLedger.backfillIfNeeded(in: container.mainContext)
         UsageLedger.recomputeTypingIfNeeded(in: container.mainContext)
         SystemLog.source = .app
-        SystemLog.info("app", "アプリを起動しました（\(processMemoryMegabytes()) MB）")
+        SystemLog.info("app", L("アプリを起動しました（\(processMemoryMegabytes()) MB）"))
         importHistory()
         observers = [
             DarwinObserver(HistoryInbox.notification) { [weak self] in self?.importHistory() },
@@ -43,7 +43,7 @@ final class DictationService {
         Task {
             let (freed, items) = await Task.detached { (StorageAudit.trim(), StorageAudit.measure()) }.value
             if freed > 0 {
-                SystemLog.notice("storage", "\(ByteCountFormatter.string(fromByteCount: freed, countStyle: .file)) を解放しました")
+                SystemLog.notice("storage", L("\(ByteCountFormatter.string(fromByteCount: freed, countStyle: .file)) を解放しました"))
             }
             SystemLog.info("storage", StorageAudit.summary(items))
             await models.prepare()
@@ -77,7 +77,7 @@ final class DictationService {
         downloadRequested = false
         let variant = currentModel
         guard !models.isReady(variant), !models.isDownloading else { return }
-        SystemLog.notice("model", "モデルがないため \(variant.title) を自動で取得します")
+        SystemLog.notice("model", L("モデルがないため \(variant.title) を自動で取得します"))
         await models.download(variant)
     }
 
@@ -85,7 +85,7 @@ final class DictationService {
     func select(_ variant: ModelVariant) {
         guard variant != DictationSettings.model else { return }
         DictationSettings.model = variant
-        SystemLog.notice("engine", "モデルを \(variant.title) に切り替えました")
+        SystemLog.notice("engine", L("モデルを \(variant.title) に切り替えました"))
     }
 
     // MARK: History
@@ -111,9 +111,9 @@ final class DictationService {
             try context.save()
             // Only once stored: a failed save leaves the entries for the next try.
             pending.forEach { try? FileManager.default.removeItem(at: $0.file) }
-            SystemLog.info("history", "音声入力 \(pending.count) 件を履歴に追加しました")
+            SystemLog.info("history", L("音声入力 \(pending.count) 件を履歴に追加しました"))
         } catch {
-            SystemLog.error("history", "履歴を保存できません", error: error)
+            SystemLog.error("history", L("履歴を保存できません"), error: error)
         }
     }
 
@@ -130,10 +130,7 @@ final class DictationService {
         let seconds = max(1, current.date.timeIntervalSince(previous.date))
         let written = Int64(current.processBytesWritten) - Int64(previous.processBytesWritten)
         let freed = current.freeBytes - previous.freeBytes
-        let message = String(
-            format: "%.0f 秒間: アプリの書き込み %@、端末の空き %@（%@/秒）、空き %@",
-            seconds, DiskMonitor.megabytes(written), DiskMonitor.megabytes(freed),
-            DiskMonitor.megabytes(Int64(Double(freed) / seconds)), DiskMonitor.megabytes(current.freeBytes))
+        let message = L("\(decimal(seconds, 0)) 秒間: アプリの書き込み \(DiskMonitor.megabytes(written))、端末の空き \(DiskMonitor.megabytes(freed))（\(DiskMonitor.megabytes(Int64(Double(freed) / seconds)))/秒）、空き \(DiskMonitor.megabytes(current.freeBytes))")
         // Only unusual write rates are recorded; a line every minute would itself add writes.
         if Double(-freed) / seconds > 1_000_000 || Double(written) / seconds > 1_000_000 {
             SystemLog.notice("disk", message)

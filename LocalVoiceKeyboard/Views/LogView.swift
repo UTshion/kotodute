@@ -85,7 +85,7 @@ private struct LogRow: View {
                 Text(entry.level.rawValue.uppercased())
                     .font(.caption2.monospaced().weight(.bold))
                     .foregroundStyle(color)
-                Text("\(entry.source == .app ? "アプリ" : entry.source == .keyboard ? "キーボード" : "AU") / \(entry.category)")
+                Text(verbatim: "\(entry.source == .app ? L("アプリ") : entry.source == .keyboard ? L("キーボード") : "AU") / \(entry.category)")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                 Spacer()
