@@ -14,6 +14,9 @@ final class RecordingPanelView: UIView {
 
     private let waveform = WaveformView()
     private let timeLabel = UILabel()
+    /// Next to the label while nothing else moves: a first load compiles the model for 20 s or
+    /// more, and a still panel looks stuck.
+    private let spinner = UIActivityIndicatorView(style: .medium)
     private let hintLabel = UILabel()
     private let stopButton = UIButton(type: .custom)
     private let stopGlyph = UIView()
@@ -31,6 +34,10 @@ final class RecordingPanelView: UIView {
         timeLabel.font = .monospacedDigitSystemFont(ofSize: 15, weight: .medium)
         timeLabel.textAlignment = .center
         timeLabel.accessibilityIdentifier = "recordingTime"
+
+        spinner.hidesWhenStopped = true
+        // The label already says what is going on.
+        spinner.isAccessibilityElement = false
 
         hintLabel.font = .systemFont(ofSize: 13)
         hintLabel.textAlignment = .center
@@ -57,7 +64,7 @@ final class RecordingPanelView: UIView {
         languageButton.accessibilityIdentifier = "recordingLanguage"
         languageButton.addAction(UIAction { [weak self] _ in self?.onLanguage() }, for: .touchUpInside)
 
-        [waveform, timeLabel, hintLabel, stopButton, cancelButton, languageButton].forEach(addSubview)
+        [waveform, timeLabel, spinner, hintLabel, stopButton, cancelButton, languageButton].forEach(addSubview)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -65,6 +72,7 @@ final class RecordingPanelView: UIView {
     func apply(theme: KeyboardTheme) {
         self.theme = theme
         timeLabel.textColor = theme.label
+        spinner.color = theme.secondaryLabel
         hintLabel.textColor = theme.secondaryLabel
         cancelButton.backgroundColor = theme.functionKey
         cancelButton.tintColor = theme.label
@@ -104,6 +112,12 @@ final class RecordingPanelView: UIView {
             clock = nil
             timeLabel.text = "文字にしています…"
         }
+        if phase != .recording, !UIAccessibility.isReduceMotionEnabled {
+            spinner.startAnimating()
+        } else {
+            spinner.stopAnimating()
+        }
+        setNeedsLayout()
         updatePhaseAppearance()
     }
 
@@ -115,6 +129,7 @@ final class RecordingPanelView: UIView {
         clock?.invalidate()
         clock = nil
         startedAt = nil
+        spinner.stopAnimating()
     }
 
     private func tick() {
@@ -144,6 +159,7 @@ final class RecordingPanelView: UIView {
         let languageWidth: CGFloat = 72
         languageButton.frame = CGRect(x: width / 2 + stopSize / 2 + 30, y: controlsY - 24, width: languageWidth, height: 48)
         timeLabel.frame = CGRect(x: 0, y: 10, width: width, height: 20)
+        spinner.center = CGPoint(x: width / 2 - timeLabel.intrinsicContentSize.width / 2 - 18, y: timeLabel.frame.midY)
         waveform.frame = CGRect(x: 24, y: 34, width: width - 48, height: max(30, stopButton.frame.minY - 34 - 26))
         hintLabel.frame = CGRect(x: 16, y: waveform.frame.maxY + 2, width: width - 32, height: 20)
     }

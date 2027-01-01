@@ -9,6 +9,8 @@ import UIKit
 @Observable
 final class DictationService {
     let models = ModelStore()
+    /// While the keyboard's conversion model is on its way (about 74 MB, once).
+    private(set) var isFetchingConversionModel = false
 
     @ObservationIgnored private var container: ModelContainer?
     @ObservationIgnored private var observers: [DarwinObserver] = []
@@ -49,7 +51,9 @@ final class DictationService {
             if downloadRequested {
                 await downloadRequestedModel()
             }
+            isFetchingConversionModel = ConversionModelStore.needsInstall
             await ConversionModelStore.ensureInstalled()
+            isFetchingConversionModel = false
         }
         diskTask = Task { [weak self] in
             while !Task.isCancelled {

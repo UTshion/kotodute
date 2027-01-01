@@ -4,9 +4,12 @@ import Foundation
 /// it on its next appearance. Until then, and on unsupported devices, conversion uses the
 /// dictionary alone.
 enum ConversionModelStore {
+    static var needsInstall: Bool {
+        ConversionModel.isSupported && ConversionModel.installedURL == nil
+    }
+
     static func ensureInstalled() async {
-        guard ConversionModel.isSupported, ConversionModel.installedURL == nil,
-              let destination = ConversionModel.fileURL else { return }
+        guard needsInstall, let destination = ConversionModel.fileURL else { return }
         SystemLog.info("conversion", "変換モデルの取得を開始")
         do {
             let (temporary, response) = try await URLSession.shared.download(from: ConversionModel.remoteURL)

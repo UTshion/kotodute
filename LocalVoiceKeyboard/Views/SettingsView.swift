@@ -54,6 +54,9 @@ struct SettingsView: View {
             ForEach(ModelVariant.allCases) { variant in
                 ModelRow(variant: variant)
             }
+            if service.isFetchingConversionModel {
+                ProgressView("かな漢字変換のモデルを取得しています…").font(.caption)
+            }
         } header: {
             InfoHeader(title: "音声モデル", info: "Cohere Transcribe 2.0 Nano（\(ModelCatalog.revision.prefix(8))）。取得したファイルはすべて SHA-256 で照合します。2 つの版はデコーダを共有するので、もう一方を取るときはエンコーダだけを取得します。")
         }
@@ -204,6 +207,7 @@ private struct ModelRow: View {
     @Environment(DictationService.self) private var service
     let variant: ModelVariant
     @State private var confirmDelete = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let state = service.models.state(variant)
@@ -228,10 +232,19 @@ private struct ModelRow: View {
             switch state {
             case .downloading(let fraction, let file):
                 ProgressView(value: fraction) {
-                    Text("取得中 \(Int(fraction * 100))%").font(.caption)
+                    HStack(spacing: 6) {
+                        // Keeps moving while a finished file is hashed and the bar stands still.
+                        Image(systemName: "arrow.down.circle")
+                            .foregroundStyle(Palette.accent)
+                            .symbolEffect(.pulse, isActive: !reduceMotion)
+                            .accessibilityHidden(true)
+                        Text("取得中 \(Int(fraction * 100))%").monospacedDigit()
+                    }
+                    .font(.caption)
                 } currentValueLabel: {
                     Text(file).font(.caption2).lineLimit(1).truncationMode(.middle)
                 }
+                .animation(reduceMotion ? nil : .linear(duration: 0.3), value: fraction)
             case .checking:
                 ProgressView("照合しています…").font(.caption)
             case .ready:
@@ -340,14 +353,16 @@ struct StorageView: View {
                     Task { await clear() }
                 }
                 .disabled(isWorking)
-                if let message {
+                if isWorking {
+                    ProgressView("消去しています…").font(.caption)
+                } else if let message {
                     Text(message).font(.footnote).foregroundStyle(.secondary)
                 }
             }
         }
         .navigationTitle("ストレージ")
         .overlay {
-            if items.isEmpty { ProgressView() }
+            if items.isEmpty { ProgressView("使用量を調べています…").font(.caption) }
         }
         .task { await reload() }
     }
