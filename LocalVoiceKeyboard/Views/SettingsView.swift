@@ -43,7 +43,7 @@ struct SettingsView: View {
             .pickerStyle(.segmented)
             .accessibilityIdentifier("languagePicker")
         } header: {
-            InfoHeader(title: "認識する言語", info: "自動判定は 14 言語から話した言語を選びます。4 秒以上話すと安定します。録音中のキーボードでも言語ボタンで切り替えられます。")
+            InfoHeader(title: L("認識する言語"), info: L("自動判定は 14 言語から話した言語を選びます。4 秒以上話すと安定します。録音中のキーボードでも言語ボタンで切り替えられます。"))
         }
     }
 
@@ -54,8 +54,11 @@ struct SettingsView: View {
             ForEach(ModelVariant.allCases) { variant in
                 ModelRow(variant: variant)
             }
+            if service.isFetchingConversionModel {
+                ProgressView("かな漢字変換のモデルを取得しています…").font(.caption)
+            }
         } header: {
-            InfoHeader(title: "音声モデル", info: "Cohere Transcribe 2.0 Nano（\(ModelCatalog.revision.prefix(8))）。取得したファイルはすべて SHA-256 で照合します。2 つの版はデコーダを共有するので、もう一方を取るときはエンコーダだけを取得します。")
+            InfoHeader(title: L("音声モデル"), info: L("Cohere Transcribe 2.0 Nano（\(String(ModelCatalog.revision.prefix(8)))）。取得したファイルはすべて SHA-256 で照合します。2 つの版はデコーダを共有するので、もう一方を取るときはエンコーダだけを取得します。"))
         }
     }
 
@@ -69,10 +72,10 @@ struct SettingsView: View {
             NavigationLink {
                 ReplacementDictionaryView()
             } label: {
-                LabeledContent("置換辞書", value: "\(DictationSettings.replacements.filter(\.isEnabled).count) 件")
+                LabeledContent("置換辞書", value: L("\(DictationSettings.replacements.filter(\.isEnabled).count) 件"))
             }
         } header: {
-            InfoHeader(title: "文章の整え方", info: "モデルの clean モードが「えー」「あの」や言い直しを省きます。そのうえで、文頭や読点の前後に単独で残ったフィラーだけを取り除きます。「あの人」のような普通の言葉は残します。")
+            InfoHeader(title: L("文章の整え方"), info: L("モデルの clean モードが「えー」「あの」や言い直しを省きます。そのうえで、文頭や読点の前後に単独で残ったフィラーだけを取り除きます。「あの人」のような普通の言葉は残します。"))
         }
     }
 
@@ -83,13 +86,13 @@ struct SettingsView: View {
             Toggle("話し終えたら自動で止める", isOn: $autoStop)
             if autoStop {
                 VStack(alignment: .leading) {
-                    LabeledContent("止めるまでの無音", value: String(format: "%.1f 秒", autoStopSilence))
+                    LabeledContent("止めるまでの無音", value: L("\(decimal(autoStopSilence, 1)) 秒"))
                     Slider(value: $autoStopSilence, in: 1.0...4.0, step: 0.5)
                 }
             }
             Toggle("話しながら途中結果を表示", isOn: $livePreview)
         } header: {
-            InfoHeader(title: "録音", info: "途中結果は録音中も認識を走らせるため、電池を少し多く使います。最終の文章は止めたあとに全体から作り直します。")
+            InfoHeader(title: L("録音"), info: L("途中結果は録音中も認識を走らせるため、電池を少し多く使います。最終の文章は止めたあとに全体から作り直します。"))
         }
     }
 
@@ -102,7 +105,7 @@ struct SettingsView: View {
             Toggle("キーを押したときの触覚", isOn: $keyHaptics)
             Toggle("キーを押したときの音", isOn: $keySounds)
         } header: {
-            InfoHeader(title: "キーボード", info: "フリックのみをオンにすると、同じキーを続けて押しても文字が切り替わらず、同じ文字が続けて入ります。下線は純正と同じく「確定」で消えます。下線を嫌うアプリではオフにしてください。キーの音は純正キーボードと同じ音で、消音モード中は鳴りません。触覚と音にはフルアクセスが必要です。")
+            InfoHeader(title: L("キーボード"), info: L("フリックのみをオンにすると、同じキーを続けて押しても文字が切り替わらず、同じ文字が続けて入ります。下線は純正と同じく「確定」で消えます。下線を嫌うアプリではオフにしてください。キーの音は純正キーボードと同じ音で、消音モード中は鳴りません。触覚と音にはフルアクセスが必要です。"))
         }
     }
 
@@ -110,22 +113,25 @@ struct SettingsView: View {
 
     private var setupSection: some View {
         Section {
-            SetupStep(number: 1, title: "キーボードを追加",
-                      detail: "一般 → キーボード → 新しいキーボードを追加")
+            SetupStep(number: 1, title: L("キーボードを追加"),
+                      detail: L("一般 → キーボード → 新しいキーボードを追加"))
                 .accessibilityIdentifier("keyboardSetup")
-            SetupStep(number: 2, title: "フルアクセスを許可",
-                      detail: "一般 → キーボード → 音声入力")
+            SetupStep(number: 2, title: L("フルアクセスを許可"),
+                      detail: L("一般 → キーボード → 音声入力"))
                 .accessibilityIdentifier("fullAccessHelp")
-            SetupStep(number: 3, title: "キーのクリック音（任意）",
-                      detail: "サウンドと触覚 → キーボードのフィードバック")
+            SetupStep(number: 3, title: L("キーのクリック音（任意）"),
+                      detail: L("サウンドと触覚 → キーボードのフィードバック"))
                 .accessibilityIdentifier("keyboardClickHelp")
+            SetupStep(number: 4, title: L("表示する言語（任意）"),
+                      detail: L("アプリ → kotodute → 言語"))
+                .accessibilityIdentifier("languageHelp")
             Button("設定アプリを開く", systemImage: "gear") {
                 if let url = URL(string: UIApplication.openSettingsURLString) {
                     UIApplication.shared.open(url)
                 }
             }
         } header: {
-            InfoHeader(title: "はじめに", info: "フルアクセスはマイクと、キーボードの中での音声認識に使います。iOS のアップデートで外れたら、もう一度オンにしてください。音声はキーボードの中で文字にするので、アプリを開いておく必要はありません。")
+            InfoHeader(title: L("はじめに"), info: L("フルアクセスはマイクと、キーボードの中での音声認識に使います。iOS のアップデートで外れたら、もう一度オンにしてください。音声はキーボードの中で文字にするので、アプリを開いておく必要はありません。"))
         }
     }
 
@@ -152,7 +158,7 @@ struct SettingsView: View {
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("privacyNotice")
         } header: {
-            InfoHeader(title: "サポートとプライバシー", info: "音声は端末の中だけで文字にします。認識に通信も API キーも使いません。通信はモデルの取得だけです。録音は認識が終わると消え、文章の履歴はこの端末にだけ残ります。")
+            InfoHeader(title: L("サポートとプライバシー"), info: L("音声は端末の中だけで文字にします。認識に通信も API キーも使いません。通信はモデルの取得だけです。録音は認識が終わると消え、文章の履歴はこの端末にだけ残ります。"))
         }
     }
 }
@@ -204,6 +210,7 @@ private struct ModelRow: View {
     @Environment(DictationService.self) private var service
     let variant: ModelVariant
     @State private var confirmDelete = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let state = service.models.state(variant)
@@ -228,10 +235,19 @@ private struct ModelRow: View {
             switch state {
             case .downloading(let fraction, let file):
                 ProgressView(value: fraction) {
-                    Text("取得中 \(Int(fraction * 100))%").font(.caption)
+                    HStack(spacing: 6) {
+                        // Keeps moving while a finished file is hashed and the bar stands still.
+                        Image(systemName: "arrow.down.circle")
+                            .foregroundStyle(Palette.accent)
+                            .symbolEffect(.pulse, isActive: !reduceMotion)
+                            .accessibilityHidden(true)
+                        Text("取得中 \(percent(fraction))").monospacedDigit()
+                    }
+                    .font(.caption)
                 } currentValueLabel: {
                     Text(file).font(.caption2).lineLimit(1).truncationMode(.middle)
                 }
+                .animation(reduceMotion ? nil : .linear(duration: 0.3), value: fraction)
             case .checking:
                 ProgressView("照合しています…").font(.caption)
             case .ready:
@@ -257,7 +273,7 @@ private struct ModelRow: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button(state == .missing ? "取得" : "再試行") {
+                    Button(state == .missing ? L("取得") : L("再試行")) {
                         Task { await service.models.download(variant) }
                     }
                     .buttonStyle(.glassProminent)
@@ -293,7 +309,7 @@ struct ReplacementDictionaryView: View {
                 }
                 .disabled(from.trimmingCharacters(in: .whitespaces).isEmpty)
             } header: {
-                InfoHeader(title: "新しい置換", info: "認識結果の中の言葉を置き換えます。固有名詞や、よく間違える言葉に使います。英字は大文字と小文字を区別しません。")
+                InfoHeader(title: L("新しい置換"), info: L("認識結果の中の言葉を置き換えます。固有名詞や、よく間違える言葉に使います。英字は大文字と小文字を区別しません。"))
             }
             Section("登録済み") {
                 if rules.isEmpty {
@@ -304,7 +320,7 @@ struct ReplacementDictionaryView: View {
                         HStack {
                             Text(rule.from)
                             Image(systemName: "arrow.right").font(.caption).foregroundStyle(.secondary)
-                            Text(rule.to.isEmpty ? "（削除）" : rule.to)
+                            Text(rule.to.isEmpty ? L("（削除）") : rule.to)
                         }
                     }
                 }
@@ -333,21 +349,23 @@ struct StorageView: View {
                 LabeledContent("合計", value: ByteCountFormatter.string(fromByteCount: items.reduce(0) { $0 + $1.bytes }, countStyle: .file))
                     .fontWeight(.semibold)
             } header: {
-                InfoHeader(title: "使用量", info: "Core ML のキャッシュはモデルを一度コンパイルした結果で、次の起動を 20 秒から 0.2 秒に縮めます。使用中のものは消さず、古いものだけを 600 MB を超えたときに消します。消去しても使用中のキャッシュは残るので、読み込みは遅くなりません。")
+                InfoHeader(title: L("使用量"), info: L("Core ML のキャッシュはモデルを一度コンパイルした結果で、次の起動を 20 秒から 0.2 秒に縮めます。使用中のものは消さず、古いものだけを 600 MB を超えたときに消します。消去しても使用中のキャッシュは残るので、読み込みは遅くなりません。"))
             }
             Section {
                 Button("古いキャッシュと一時ファイルを消去", systemImage: "trash", role: .destructive) {
                     Task { await clear() }
                 }
                 .disabled(isWorking)
-                if let message {
+                if isWorking {
+                    ProgressView("消去しています…").font(.caption)
+                } else if let message {
                     Text(message).font(.footnote).foregroundStyle(.secondary)
                 }
             }
         }
         .navigationTitle("ストレージ")
         .overlay {
-            if items.isEmpty { ProgressView() }
+            if items.isEmpty { ProgressView("使用量を調べています…").font(.caption) }
         }
         .task { await reload() }
     }
@@ -359,8 +377,8 @@ struct StorageView: View {
     private func clear() async {
         isWorking = true
         let freed = await Task.detached { StorageAudit.trim(temporaryAge: 0, pruneAlways: true) }.value
-        SystemLog.notice("storage", "手動で \(ByteCountFormatter.string(fromByteCount: freed, countStyle: .file)) を解放しました")
-        message = "\(ByteCountFormatter.string(fromByteCount: freed, countStyle: .file)) を解放しました。"
+        SystemLog.notice("storage", L("手動で \(ByteCountFormatter.string(fromByteCount: freed, countStyle: .file)) を解放しました"))
+        message = L("\(ByteCountFormatter.string(fromByteCount: freed, countStyle: .file)) を解放しました。")
         await reload()
         isWorking = false
     }

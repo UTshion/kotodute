@@ -31,7 +31,7 @@ nonisolated final class TranscriptionAU: AUAudioUnit {
         inputBusArray = AUAudioUnitBusArray(audioUnit: self, busType: .input, busses: [try AUAudioUnitBus(format: format)])
         outputBusArray = AUAudioUnitBusArray(audioUnit: self, busType: .output, busses: [try AUAudioUnitBus(format: format)])
         SystemLog.source = .audioUnit
-        SystemLog.info("au", "音声認識 AU を起動しました（\(processMemoryMegabytes()) MB, pid \(getpid())）")
+        SystemLog.info("au", L("音声認識 AU を起動しました（\(processMemoryMegabytes()) MB, pid \(Int(getpid()))）"))
     }
 
     override var inputBusses: AUAudioUnitBusArray { inputBusArray }

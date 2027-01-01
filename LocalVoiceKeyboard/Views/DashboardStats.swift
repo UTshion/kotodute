@@ -190,7 +190,7 @@ enum JapanCalendar {
     static let calendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Asia/Tokyo") ?? .current
-        calendar.locale = Locale(identifier: "ja_JP")
+        calendar.locale = AppLanguage.locale
         calendar.firstWeekday = 1
         return calendar
     }()
@@ -218,20 +218,20 @@ enum JapanCalendar {
         calendar.dateInterval(of: .month, for: date)?.start ?? date
     }
 
-    /// "12月13日(土)" in Japan time.
+    /// "12月13日(土)" or "Sat, Dec 13", in Japan time.
     static func dayTitle(_ date: Date) -> String {
         date.formatted(style.month().day().weekday(.abbreviated))
     }
 
-    /// "2026年12月" in Japan time.
+    /// "2026年12月" or "Dec 2026", in Japan time.
     static func monthTitle(_ date: Date) -> String {
         date.formatted(style.year().month())
     }
 
     private static var style: Date.FormatStyle {
-        Date.FormatStyle(locale: calendar.locale ?? Locale(identifier: "ja_JP"), calendar: calendar, timeZone: calendar.timeZone)
+        Date.FormatStyle(locale: AppLanguage.locale, calendar: calendar, timeZone: calendar.timeZone)
     }
 
-    /// Weekday labels, Sunday first: 日 月 火 水 木 金 土.
+    /// Weekday labels, Sunday first: 日 月 火 水 木 金 土, or S M T W T F S.
     static var weekdaySymbols: [String] { calendar.veryShortStandaloneWeekdaySymbols }
 }

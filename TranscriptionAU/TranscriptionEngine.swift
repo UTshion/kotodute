@@ -83,7 +83,7 @@ actor TranscriptionEngine {
             skipSilentWindows: true
         )
         if result.cappedWindows > 0 {
-            SystemLog.notice("engine", "トークン上限に達した区間が \(result.cappedWindows) 個ありました")
+            SystemLog.notice("engine", L("トークン上限に達した区間が \(result.cappedWindows) 個ありました"))
         }
         return result.text.trimmingCharacters(in: .whitespacesAndNewlines)
     }

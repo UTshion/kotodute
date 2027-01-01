@@ -179,14 +179,14 @@ final class LiveTranscriber {
         let tail: (text: String, how: String)
         if committed.isEmpty, preview == nil {
             // Nothing was recognised live: recognise the whole recording as before.
-            tail = (try await recognize(pending), "全体")
+            tail = (try await recognize(pending), L("全体"))
         } else if let preview, !segmenter.hasActivity(from: preview.samples / SpeechSegmenter.frameSamples) {
-            tail = (preview.text, "途中結果を再利用")
+            tail = (preview.text, L("途中結果を再利用"))
         } else if committed.isEmpty || segmenter.hasActivity() {
-            tail = (try await recognize(pending), "末尾 \(String(format: "%.1f", Double(pending.count) / Double(DictationChannel.sampleRate))) 秒")
+            tail = (try await recognize(pending), L("末尾 \(decimal(Double(pending.count) / Double(DictationChannel.sampleRate), 1)) 秒"))
         } else {
             // After a committed segment only a pause is left; recognising it can only add noise.
-            tail = ("", "末尾は無音")
+            tail = ("", L("末尾は無音"))
         }
         return Final(
             text: Self.join(committed + [tail.text]),

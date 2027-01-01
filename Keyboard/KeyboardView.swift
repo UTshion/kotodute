@@ -54,8 +54,8 @@ final class KeyboardView: UIView {
     private(set) var touchStats = TouchStats()
 
     /// Labels that depend on the text field and composing state.
-    var spaceTitle = "空白" { didSet { if oldValue != spaceTitle { refreshLabels() } } }
-    var returnTitle = "改行" { didSet { if oldValue != returnTitle { refreshLabels() } } }
+    var spaceTitle = L("空白") { didSet { if oldValue != spaceTitle { refreshLabels() } } }
+    var returnTitle = L("改行") { didSet { if oldValue != returnTitle { refreshLabels() } } }
     var returnIsAccent = false { didSet { if oldValue != returnIsAccent { refreshLabels() } } }
     /// While composing, the key left of わ is ゛゜小; otherwise it is 顔文字 (^_^).
     var isComposing = false { didSet { if oldValue != isComposing { refreshLabels() } } }
@@ -454,8 +454,7 @@ struct TouchStats {
     }
 
     var summary: String {
-        String(format: "タッチ %d 回（最大遅延 %.0f ms、50 ms 超 %d 回、100 ms 超 %d 回）、文字キー タップ %d 回（10 pt 以上動いたもの %d 回）・フリック %d 回、取り消された文字キー %d 回",
-               touches, maxLatency * 1000, lateOver50ms, lateOver100ms, taps, nearFlickTaps, flicks, cancelledCharacters)
+        L("タッチ \(touches) 回（最大遅延 \(decimal(maxLatency * 1000, 0)) ms、50 ms 超 \(lateOver50ms) 回、100 ms 超 \(lateOver100ms) 回）、文字キー タップ \(taps) 回（10 pt 以上動いたもの \(nearFlickTaps) 回）・フリック \(flicks) 回、取り消された文字キー \(cancelledCharacters) 回")
     }
 }
 
@@ -529,27 +528,27 @@ final class KeyView: UIView {
             accessibilityLabel = label == "、。?!" ? "、" : label
         case .modifier:
             titleLabel.text = "゛゜小"
-            accessibilityLabel = "濁点"
+            accessibilityLabel = L("濁点")
         case .advance:
             symbol = "arrow.right"
-            accessibilityLabel = "文字送り"
+            accessibilityLabel = L("文字送り")
         case .undo:
             symbol = "arrow.uturn.backward"
-            accessibilityLabel = "取り消す"
+            accessibilityLabel = L("取り消す")
         case .mode:
-            accessibilityLabel = "入力モード"
+            accessibilityLabel = L("入力モード")
         case .microphone:
             symbol = "mic"
-            accessibilityLabel = "音声入力"
+            accessibilityLabel = L("音声入力")
             accessibilityIdentifier = "voiceKey"
         case .globe:
             symbol = "globe"
-            accessibilityLabel = "次のキーボード"
+            accessibilityLabel = L("次のキーボード")
         case .delete:
             symbol = "delete.left"
-            accessibilityLabel = "削除"
+            accessibilityLabel = L("削除")
         case .space:
-            accessibilityLabel = "空白"
+            accessibilityLabel = L("空白")
         case .returnKey:
             accessibilityIdentifier = "returnKey"
         }
@@ -592,13 +591,13 @@ final class KeyView: UIView {
     func setModifier(mode: KeyboardMode, composing: Bool) {
         if mode == .alphabet {
             titleLabel.text = "a/A"
-            accessibilityLabel = "大文字小文字"
+            accessibilityLabel = L("大文字小文字")
         } else if composing {
             titleLabel.text = "゛゜小"
-            accessibilityLabel = "濁点"
+            accessibilityLabel = L("濁点")
         } else {
             titleLabel.text = "^_^"
-            accessibilityLabel = "顔文字"
+            accessibilityLabel = L("顔文字")
         }
     }
 

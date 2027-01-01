@@ -125,9 +125,9 @@ enum UsageLedger {
         }
         do {
             try context.save()
-            SystemLog.info("history", "節約時間を新しい入力速度の推定で計算し直しました（\(days.count) 日分）")
+            SystemLog.info("history", L("節約時間を新しい入力速度の推定で計算し直しました（\(days.count) 日分）"))
         } catch {
-            SystemLog.error("history", "節約時間を計算し直せません", error: error)
+            SystemLog.error("history", L("節約時間を計算し直せません"), error: error)
         }
     }
 
@@ -146,9 +146,9 @@ enum UsageLedger {
         }
         do {
             try context.save()
-            SystemLog.info("history", "これまでの履歴 \(records.count) 件を統計に集計しました")
+            SystemLog.info("history", L("これまでの履歴 \(records.count) 件を統計に集計しました"))
         } catch {
-            SystemLog.error("history", "統計を集計できません", error: error)
+            SystemLog.error("history", L("統計を集計できません"), error: error)
         }
     }
 }

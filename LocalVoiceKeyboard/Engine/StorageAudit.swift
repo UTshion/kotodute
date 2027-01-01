@@ -33,21 +33,21 @@ nonisolated enum StorageAudit {
         let models = AppGroup.url("Models", isDirectory: true)
         var items: [Item] = []
         if let models {
-            items.append(Item(id: "models", title: "音声モデル", bytes: size(of: models)))
+            items.append(Item(id: "models", title: L("音声モデル"), bytes: size(of: models)))
         }
         if let group = AppGroup.container {
-            items.append(Item(id: "shared", title: "キーボードとの共有データ",
+            items.append(Item(id: "shared", title: L("キーボードとの共有データ"),
                               bytes: max(0, size(of: group) - (models.map(size(of:)) ?? 0))))
         }
         if let caches = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first {
-            items.append(Item(id: "caches", title: "キャッシュ（Core ML など）", bytes: size(of: caches)))
+            items.append(Item(id: "caches", title: L("キャッシュ（Core ML など）"), bytes: size(of: caches)))
         }
-        items.append(Item(id: "tmp", title: "一時ファイル", bytes: size(of: fileManager.temporaryDirectory)))
+        items.append(Item(id: "tmp", title: L("一時ファイル"), bytes: size(of: fileManager.temporaryDirectory)))
         if let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
-            items.append(Item(id: "support", title: "履歴データベース", bytes: size(of: support)))
+            items.append(Item(id: "support", title: L("履歴データベース"), bytes: size(of: support)))
         }
         if let documents = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first {
-            items.append(Item(id: "documents", title: "書類フォルダ", bytes: size(of: documents)))
+            items.append(Item(id: "documents", title: L("書類フォルダ"), bytes: size(of: documents)))
         }
         return items
     }

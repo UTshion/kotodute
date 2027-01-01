@@ -72,7 +72,7 @@ final class AUDictation {
     private func load(_ variant: ModelVariant) async -> Bool {
         guard Self.filesPresent(variant) else {
             status.setModel(.missing, variant)
-            SystemLog.notice("au", "\(variant.title) のファイルがありません")
+            SystemLog.notice("au", L("\(variant.title) のファイルがありません"))
             return false
         }
         status.setModel(.loading, variant)
@@ -81,7 +81,7 @@ final class AUDictation {
         // A process killed for memory leaves no trace, so the last logged value shows how far it got.
         let sampler = Task.detached {
             while !Task.isCancelled && TranscriptionEngine.isLowMemoryDevice {
-                SystemLog.info("au", "モデル読み込み中（\(processMemoryMegabytes()) MB）")
+                SystemLog.info("au", L("モデル読み込み中（\(processMemoryMegabytes()) MB）"))
                 try? await Task.sleep(for: .seconds(1))
             }
         }
@@ -91,12 +91,11 @@ final class AUDictation {
             let seconds = Date().timeIntervalSince(started)
             let written = Double(DiskMonitor.processBytesWritten() - writtenBefore) / 1_048_576
             status.setModel(.loaded, variant)
-            SystemLog.info("au", String(format: "%@ を読み込みました（%.1f 秒, %d MB, 書き込み %.1f MB）",
-                                        variant.title, seconds, processMemoryMegabytes(), written))
+            SystemLog.info("au", L("\(variant.title) を読み込みました（\(decimal(seconds, 1)) 秒, \(processMemoryMegabytes()) MB, 書き込み \(decimal(written, 1)) MB）"))
             return true
         } catch {
             status.setModel(.failed, variant, error: SystemLog.describe(error))
-            SystemLog.error("au", "モデルを読み込めません", error: error)
+            SystemLog.error("au", L("モデルを読み込めません"), error: error)
             return false
         }
     }
@@ -115,7 +114,7 @@ final class AUDictation {
     /// Frees the model after its files were deleted; the caller already reported `missing`.
     func release() async {
         await engine.unload()
-        SystemLog.info("au", "削除されたモデルを解放しました")
+        SystemLog.info("au", L("削除されたモデルを解放しました"))
     }
 
     // MARK: Sessions
@@ -194,7 +193,7 @@ final class AUDictation {
                     do {
                         return try await live.step()
                     } catch {
-                        SystemLog.debug("au", "途中結果の認識に失敗: \(SystemLog.describe(error))")
+                        SystemLog.debug("au", L("途中結果の認識に失敗: \(SystemLog.describe(error))"))
                         return nil
                     }
                 }
@@ -229,22 +228,22 @@ final class AUDictation {
         transcriber.readNewAudio()
         let audioSeconds = Double(transcriber.totalSamples) / Double(DictationChannel.sampleRate)
         let variant = DictationSettings.model
-        func fail(_ message: String) {
+        func fail(_ failure: RecognitionFailure) {
             DictationChannel.writeResult(.init(
-                id: session.id, text: "", error: message, audioSeconds: audioSeconds,
+                id: session.id, text: "", error: failure.rawValue, audioSeconds: audioSeconds,
                 processingSeconds: Date().timeIntervalSince(started), createdAt: Date()))
             DarwinNotifier.post(DictationChannel.Notification.result)
         }
         guard transcriber.totalSamples >= minimumSamples else {
-            fail("音が短すぎます。もう一度話してください。")
+            fail(.tooShort)
             DictationChannel.deleteAudio(session.id)
             return
         }
         guard await prepare() else {
             if status.currentModelState == .missing {
-                fail("モデルがありません。アプリでモデルを取得してください。")
+                fail(.modelMissing)
             } else {
-                fail("モデルを読み込めませんでした。もう一度お試しください。")
+                fail(.modelLoad)
             }
             return
         }
@@ -255,7 +254,7 @@ final class AUDictation {
             } catch {
                 // A failed pass is usually a model in a bad state: reload it and start over
                 // from the saved audio once before telling the user.
-                SystemLog.notice("au", "認識に失敗したため、モデルを読み込み直して再試行します: \(SystemLog.describe(error))")
+                SystemLog.notice("au", L("認識に失敗したため、モデルを読み込み直して再試行します: \(SystemLog.describe(error))"))
                 await engine.unload()
                 guard await prepare() else { throw error }
                 let retry = LiveTranscriber(session: session, recognize: recognizer(for: session))
@@ -269,9 +268,7 @@ final class AUDictation {
                 processingSeconds: processing, createdAt: Date()))
             DarwinNotifier.post(DictationChannel.Notification.result)
             DictationChannel.deleteAudio(session.id)
-            SystemLog.info("au", String(
-                format: "認識しました（音声 %.1f 秒, 処理 %.2f 秒, %d 文字, %d MB, 区間 %d, %@）",
-                audioSeconds, processing, text.count, processMemoryMegabytes(), output.segments, output.tail))
+            SystemLog.info("au", L("認識しました（音声 \(decimal(audioSeconds, 1)) 秒, 処理 \(decimal(processing, 2)) 秒, \(text.count) 文字, \(processMemoryMegabytes()) MB, 区間 \(output.segments), \(output.tail)）"))
             if !text.isEmpty {
                 HistoryInbox.add(.init(
                     sessionID: session.id, text: text, rawText: output.text, audioSeconds: audioSeconds,
@@ -279,8 +276,8 @@ final class AUDictation {
                     startedAt: session.startedAt))
             }
         } catch {
-            fail("認識に失敗しました。もう一度お試しください。")
-            SystemLog.error("au", "認識に失敗（音声 \(String(format: "%.1f", audioSeconds)) 秒）", error: error)
+            fail(.recognition)
+            SystemLog.error("au", L("認識に失敗（音声 \(decimal(audioSeconds, 1)) 秒）"), error: error)
         }
     }
 }

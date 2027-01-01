@@ -73,7 +73,7 @@ final class CandidateBarView: UIView {
         addSubview(actionButton)
 
         microphoneButton.setImage(UIImage(systemName: "mic"), for: .normal)
-        microphoneButton.accessibilityLabel = "音声入力"
+        microphoneButton.accessibilityLabel = L("音声入力")
         microphoneButton.accessibilityIdentifier = "voiceKey"
         microphoneButton.addAction(UIAction { [weak self] _ in self?.onMicrophone() }, for: .touchUpInside)
         addSubview(microphoneButton)
@@ -137,13 +137,13 @@ final class CandidateBarView: UIView {
             }
         case .undo(let preview):
             statusLabel.isHidden = false
-            statusLabel.text = "入力しました：\(preview)"
+            statusLabel.text = L("入力しました：\(preview)")
             statusLabel.lineBreakMode = .byTruncatingHead
             statusLabel.textColor = theme.secondaryLabel
-            showAction(.undoDictation, title: "取り消す")
+            showAction(.undoDictation, title: L("取り消す"))
         case .live(let text, let isFinal):
             statusLabel.isHidden = false
-            statusLabel.text = text.isEmpty ? (isFinal ? "認識中…" : "聞き取っています…") : text
+            statusLabel.text = text.isEmpty ? (isFinal ? L("認識中…") : L("聞き取っています…")) : text
             statusLabel.lineBreakMode = .byTruncatingHead
             statusLabel.textColor = text.isEmpty ? theme.secondaryLabel : theme.label
             if isFinal { spinner.startAnimating() }

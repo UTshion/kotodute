@@ -28,7 +28,7 @@ nonisolated enum HistoryInbox {
             try data.write(to: url, options: .atomic)
             DarwinNotifier.post(notification)
         } catch {
-            SystemLog.error("history", "履歴を受け渡せません", error: error)
+            SystemLog.error("history", L("履歴を受け渡せません"), error: error)
         }
     }
 
